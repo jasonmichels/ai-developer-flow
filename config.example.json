@@ -1,0 +1,27 @@
+{
+  "note": "Reference values for the Settings and Repository forms. The CLI does not load this file; settings are persisted in SQLite. retention_days controls explicit engineer prune log cleanup for old COMPLETED tasks; no automatic purge runs.",
+  "settings": {
+    "codex_path": "codex",
+    "claude_path": "claude",
+    "max_rounds": 3,
+    "timeout_seconds": 900,
+    "max_output_bytes": 2097152,
+    "concurrency": 1,
+    "gitlab_url": "https://gitlab.com",
+    "gitlab_token_env": "GITLAB_TOKEN",
+    "allow_gitlab_post": false,
+    "retention_days": 30
+  },
+  "repository": {
+    "name": "Example project",
+    "path": "/absolute/path/to/a/clean/repository",
+    "base_branch": "main",
+    "gitlab_project": "group/repository",
+    "checks": [
+      {
+        "name": "go-test",
+        "argv": ["go", "test", "./..."]
+      }
+    ]
+  }
+}

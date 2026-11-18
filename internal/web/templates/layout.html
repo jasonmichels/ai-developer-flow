@@ -1,0 +1,903 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}} · Engineering Lead</title>
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/mission.css">
+<script defer src="/assets/mission.js"></script>
+<script defer src="/assets/app.js">
+</script>
+</head>
+<body data-has-form="{{if .Form}}true{{else}}false{{end}}" data-view="{{.View}}" data-revision="{{.Revision}}" data-task="{{.Detail.Task.ID}}">
+<a class="skip" href="#main">Skip to content</a>
+{{if eq .View "login"}}{{template "login" .}}{{else}}
+<aside class="sidebar">
+<a class="brand" href="/" aria-label="Engineering Lead home">
+<span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 7h20L20 20h13L10 34V7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 27 28 9" stroke="currentColor" stroke-width="1"/></svg></span>
+<span>Engineering<br>
+<strong>Lead</strong>
+</span>
+</a>
+<div class="workspace-label">
+<span class="online-dot">
+</span> LOCAL WORKSPACE</div>
+<nav class="primary-nav" aria-label="Main navigation">
+<a href="/" {{if eq .View "queue"}}aria-current="page"{{end}}>
+<span class="nav-icon" aria-hidden="true">⌘</span>
+<span class="nav-label">Missions</span>
+</a>
+<a href="/#decisions">
+<span class="nav-icon" aria-hidden="true">◇</span>
+<span class="nav-label">Decisions</span>
+</a>
+<a href="/settings#repositories">
+<span class="nav-icon" aria-hidden="true">▱</span>
+<span class="nav-label">Repositories</span>
+</a>
+<a href="/settings" {{if eq .View "settings"}}aria-current="page"{{end}}>
+<span class="nav-icon" aria-hidden="true">⚙</span>
+<span class="nav-label">Settings</span>
+</a>
+</nav>
+<div class="sidebar-foot">
+<div class="trust-label">You set the direction.</div>
+<p>Agents build and review.<br>You approve the next step.</p>
+<form method="post" action="/logout">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button class="signout">Lock dashboard <span aria-hidden="true">↗</span>
+</button>
+</form>
+</div>
+</aside>
+<div class="shell">
+<header class="topbar">
+<div class="breadcrumb"><strong class="shell-wordmark">ENGINEERING LEAD</strong><span>/</span> {{if eq .View "task"}}<a href="/">Tasks</a> <span>/</span> {{short .Detail.Task.ID}}{{else}}{{.Title}}{{end}}</div>
+<div class="topbar-actions"><button type="button" class="command-launch" data-open-command hidden><span aria-hidden="true">⌕</span> Jump to anything <kbd>⌘ K</kbd></button><span class="local-pill" title="Dashboard access is limited to this machine. Agent runs connect to the selected model provider.">
+<span class="online-dot">
+</span> Local dashboard</span></div>
+</header>
+<main id="main">
+<div id="action-feedback" class="notice success" hidden role="status"></div>
+<div id="live-update" class="notice update-notice" hidden role="status">
+<span>New activity is available. Your edits are preserved.</span>
+<button type="button" class="button small" id="refresh-button">Refresh</button>
+</div>
+{{if .Error}}<div class="notice error" role="alert">
+<strong>Action needs attention</strong>
+<span>{{.Error}}</span>{{if .Form}}<span>Your entered values are preserved below. Correct the issue and submit again.</span>{{end}}
+</div>{{end}}
+{{if .Notice}}<div class="notice success" role="status">{{.Notice}}</div>{{end}}
+{{if eq .View "queue"}}{{template "queue" .}}{{else if eq .View "task"}}{{template "task" .}}{{else if eq .View "settings"}}{{template "settings" .}}{{else}}<div class="page-heading">
+<div>
+<p class="eyebrow">Please review</p>
+<h1>{{.Title}}</h1>
+<p>Nothing was approved by this screen. Review the message above and try again.</p>
+</div>
+<a class="button" href="/">Back to work queue</a>
+</div>{{end}}
+</main>
+<footer class="page-footer">Engineering Lead <span>Human decisions. Recorded evidence. Independent review.</span>
+</footer>
+</div>{{template "command-palette" .}}{{end}}
+</body>
+</html>{{end}}
+
+{{define "login"}}<main id="main" class="login-page">
+<section class="login-story">
+<a class="brand" href="/login">
+<span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 7h20L20 20h13L10 34V7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 27 28 9" stroke="currentColor" stroke-width="1"/></svg></span>
+<span>Engineering<br>
+<strong>Lead</strong>
+</span>
+</a>
+<p class="eyebrow">Your local engineering workspace</p>
+<h1>More engineering.<br>Less back-and-forth.</h1>
+<p>One place to shape the work, coordinate Codex and Claude, and review the evidence behind every handoff.</p>
+<div class="login-flow">
+<span>Understand</span>
+<span>Approve</span>
+<span>Build</span>
+<span>Verify</span>
+</div>
+<div class="trust-note">
+<span class="online-dot">
+</span> Local dashboard. Provider-connected agents.</div>
+</section>
+<section class="login-form">
+<p class="eyebrow">Welcome back</p>
+<h2>Open your workspace</h2>
+<p>Your server prints the path to its access-token file when it starts. Open that file locally and paste its value below.</p>{{if .Error}}<div class="notice error" role="alert">{{.Error}}</div>{{end}}<form method="post" action="/login">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label for="token">Access token</label>
+<input id="token" type="password" name="token" autocomplete="current-password" autofocus required>
+<button class="button primary wide" type="submit">Open dashboard <span aria-hidden="true">→</span>
+</button>
+</form>
+<p class="hint">With the default setup, the token is in <code>.local/auth-token</code> inside your project. Sessions lock after 12 hours or when the server restarts.</p>
+</section>
+</main>{{end}}
+
+{{define "queue"}}{{template "mission-queue" .}}{{template "mission-composer" .}}{{end}}
+
+{{define "task"}}
+{{template "task-workbench" .}}
+<p class="mobile-scroll-hint hint">Swipe the tabs to see all task sections →</p>
+<nav class="tabs" id="task-content" aria-label="Task sections">
+<a href="?tab=overview#task-content" {{if eq .Tab "overview"}}aria-current="page"{{end}}>Overview</a>
+<a href="?tab=requirements#task-content" {{if eq .Tab "requirements"}}aria-current="page"{{end}}>Requirements</a>
+<a href="?tab=plan#task-content" {{if eq .Tab "plan"}}aria-current="page"{{end}}>Plan</a>
+<a href="?tab=native#task-content" {{if eq .Tab "native"}}aria-current="page"{{end}}>Native workspace{{if eqstate .Detail.Task.State "NATIVE_CONTROL"}} <span>You have control</span>{{end}}</a>
+<a href="?tab=reviews#task-content" {{if eq .Tab "reviews"}}aria-current="page"{{end}}>Peer review <span>{{len .Detail.Task.Reviews}}</span>
+</a>
+<a href="?tab=results#task-content" {{if eq .Tab "results"}}aria-current="page"{{end}}>Results &amp; evidence</a>
+<a href="?tab=timeline#task-content" {{if eq .Tab "timeline"}}aria-current="page"{{end}}>Timeline</a>
+</nav>
+{{if eq .Tab "overview"}}{{template "overview" .}}{{else if eq .Tab "requirements"}}{{template "requirements" .}}{{else if eq .Tab "plan"}}{{template "plan" .}}{{else if eq .Tab "native"}}{{template "native" .}}{{else if eq .Tab "reviews"}}{{template "reviews" .}}{{else if eq .Tab "results"}}{{template "results" .}}{{else}}{{template "timeline" .}}{{end}}
+{{end}}
+
+{{define "task-actions"}}<div class="task-actions" id="task-actions">
+{{if canClarify .Detail.Task}}<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="analyze">
+<button class="button primary">{{if eqstate .Detail.Task.State "DRAFT"}}Analyze requirements{{else}}Analyze updated requirements{{end}} →</button>
+</form>{{end}}
+{{if canRetry .Detail.Task}}<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="retry">
+<label class="sr-only" for="retry-rationale">Retry reason</label>
+<input id="retry-rationale" name="rationale" placeholder="What has changed since this stopped?" value="{{formValue .Form "rationale" ""}}" required>
+<button class="button">Retry task</button>
+</form>{{end}}
+{{if canCancel .Detail.Task}}<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="cancel">
+<button class="button danger-ghost" data-confirm="Stop this task? Its recorded evidence and any worktree changes will be kept. You can review it before retrying.">Stop task</button>
+</form>{{end}}
+</div>{{end}}
+
+{{define "overview"}}<div class="detail-grid">
+<section class="panel">
+<div class="section-heading">
+<h2>The requested outcome</h2>
+<span class="badge muted">Source snapshot</span>
+</div>
+<div class="panel-body">
+<pre class="prose">{{if .Detail.Task.Description}}{{.Detail.Task.Description}}{{else}}This draft uses a GitLab source. Start requirements analysis to fetch and review its content.{{end}}</pre>{{if .Detail.Task.Source}}<dl class="metadata">
+<dt>Ticket source</dt>
+<dd>{{.Detail.Task.Source}}</dd>
+<dt>Source version</dt>
+<dd>{{.Detail.Task.SourceVersion}}</dd>
+</dl>{{end}}<p class="hint">Source hash <code>{{short .Detail.Task.SourceHash}}</code>
+</p>{{template "task-actions" .}}</div>
+</section>
+<aside class="panel">
+<div class="section-heading">
+<h2>Execution context</h2>
+</div>
+<dl class="metadata vertical panel-body">
+<dt>Current phase</dt>
+<dd>{{label .Detail.Task.State}}</dd>
+<dt>Last update</dt>
+<dd>{{when .Detail.Task.UpdatedAt}}</dd>
+<dt>Repository</dt>
+<dd>
+<code>{{.Detail.Repository.Path}}</code>
+</dd>
+<dt>Base branch / commit</dt>
+<dd>
+<code>{{.Detail.Repository.BaseBranch}} / {{if .Detail.Task.BaseSHA}}{{short .Detail.Task.BaseSHA}}{{else}}Captured when analysis starts{{end}}</code>
+</dd>
+<dt>Working branch</dt>
+<dd>
+<code>{{if .Detail.Task.Branch}}{{.Detail.Task.Branch}}{{else}}Created after plan approval{{end}}</code>
+</dd>
+<dt>Isolated worktree</dt>
+<dd>
+<code>{{if .Detail.Task.Worktree}}{{.Detail.Task.Worktree}}{{else}}Not created yet{{end}}</code>
+</dd>
+<dt>Approval mode</dt>
+<dd>Human scope + plan approval</dd>
+</dl>
+</aside>
+</div>
+{{if .Detail.Task.Reason}}<section class="panel">
+<div class="section-heading">
+<h2>Current status</h2>
+</div>
+<p class="panel-body">{{.Detail.Task.Reason}}</p>
+</section>{{end}}
+<section class="panel">
+<div class="section-heading">
+<h2>Approved snapshots</h2>
+<span class="muted-text">Bound to exact artifact versions</span>
+</div>
+<div class="snapshot-grid panel-body">
+<div>
+<span>Scope</span>
+<code>{{if .Detail.Task.ScopeHash}}{{.Detail.Task.ScopeHash}}{{else}}Awaiting approval{{end}}</code>
+</div>
+<div>
+<span>Implementation plan</span>
+<code>{{if .Detail.Task.ApprovedPlanHash}}{{.Detail.Task.ApprovedPlanHash}}{{else}}Awaiting approval{{end}}</code>
+</div>
+</div>
+</section>
+{{template "runs" .}}{{end}}
+
+{{define "requirements"}}
+{{if .Detail.Task.Requirements}}<section class="panel">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Analysis completed · approval is separate</p>
+<h2>Requirements &amp; approved scope</h2>
+</div>
+<span class="badge {{tone .Detail.Task.Requirements.Gate}}">{{.Detail.Task.Requirements.Gate}}</span>
+</div>
+<div class="panel-body">
+<p class="lead">{{.Detail.Task.Requirements.Outcome}}</p>
+<p class="hint">Include = build now. Defer = consider later. Exclude = leave out of this task. Every requirement needs an explicit choice.</p>
+<details class="artifact-meta">
+<summary>Review version</summary>
+<code>{{.Detail.Task.RequirementsHash}}</code>
+</details>{{if .Detail.Task.Scope}}<div class="scope-summary">
+<strong>Recorded scope decision</strong>
+<p>{{.Detail.Task.Scope.Rationale}}</p>
+</div>{{end}}</div>
+<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=requirements">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="approve_scope">
+<input type="hidden" name="hash" value="{{.Detail.Task.RequirementsHash}}">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable evidence table">
+<table class="requirements-table">
+<thead>
+<tr>
+<th>Requirement / acceptance</th>
+<th>Evidence</th>
+<th>Assessment</th>
+<th>Your scope decision</th>
+</tr>
+</thead>
+<tbody>{{range .Detail.Task.Requirements.Items}}<tr>
+<td data-label="Requirement &amp; acceptance">
+<span class="requirement-id">{{.ID}}</span>
+<strong>{{.Text}}</strong>{{if .Acceptance}}<ul class="acceptance-list">{{range .Acceptance}}<li>{{.}}</li>{{end}}</ul>{{end}}</td>
+<td data-label="Evidence">
+<span class="badge muted">{{.Evidence}}</span>
+<p class="cell-note">{{.Source}}</p>
+</td>
+<td data-label="Assessment">
+<span class="badge {{tone .Classification}}">{{.Classification}}</span>
+<p class="cell-note">{{.Impact}} impact · {{.Reason}}</p>
+</td>
+<td data-label="Your scope decision">{{if canApproveScope $.Detail.Task}}<label class="sr-only" for="decision-{{.ID}}">Scope decision for {{.ID}}</label>
+<select id="decision-{{.ID}}" name="decision:{{.ID}}" required>
+<option value="">Choose explicitly…</option>
+<option value="included" {{if eq (formValue $.Form (printf "decision:%s" .ID) "") "included"}}selected{{end}}>Include</option>
+<option value="deferred" {{if eq (formValue $.Form (printf "decision:%s" .ID) "") "deferred"}}selected{{end}}>Defer</option>
+<option value="excluded" {{if eq (formValue $.Form (printf "decision:%s" .ID) "") "excluded"}}selected{{end}}>Exclude</option>
+</select>{{else}}<span class="badge muted">{{if $.Detail.Task.Scope}}{{label (scopeDecision $.Detail.Task.Scope .ID)}}{{else}}Pending{{end}}</span>{{end}}</td>
+</tr>{{end}}</tbody>
+</table>
+</div>{{if canApproveScope .Detail.Task}}<div class="panel-form">
+<p class="scope-summary" data-scope-count role="status">Choose a disposition for every requirement.</p>
+<div class="field">
+<label for="scope-rationale">Decision rationale</label>
+<textarea id="scope-rationale" name="rationale" rows="3" placeholder="Record why the selected scope is right. Explain all exclusions, deferrals, or unresolved assumptions." required>{{formValue .Form "rationale" ""}}</textarea>
+</div>
+<div class="form-footer">
+<p>Approves this exact scope and permits read-only planning. Code changes still require plan approval.</p>
+<button class="button primary" type="submit">Approve scope →</button>
+</div>
+</div>{{end}}</form>
+</section>
+{{if .Detail.Task.Requirements.Simplifications}}<section class="panel">
+<div class="section-heading">
+<h2>Proposed simplifications</h2>
+<span class="badge warning">Recommendations only</span>
+</div>
+<ul class="panel-body readable-list">{{range .Detail.Task.Requirements.Simplifications}}<li>{{.}}</li>{{end}}</ul>
+</section>{{end}}
+{{if .Detail.Task.Requirements.Markdown}}<details class="panel">
+<summary>Original requirements report</summary>
+<pre class="prose panel-body">{{.Detail.Task.Requirements.Markdown}}</pre>
+</details>{{end}}
+{{else}}<section class="panel">
+<div class="empty-state">
+<span class="empty-symbol" aria-hidden="true">◇</span>
+<h2>Understand the work before building it.</h2>
+<p>The canonical requirements-review skill checks the business outcome, evidence, ambiguity, existing code, and unnecessary scope.</p>{{template "task-actions" .}}</div>
+</section>{{end}}
+<section class="panel" id="questions">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Clarify before committing</p>
+<h2>Clarification questions</h2>
+</div>{{if canDraft .Detail.Task}}<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=requirements">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="draft_questions">
+<button class="button small">Prepare question draft</button>
+</form>{{end}}</div>
+<div class="panel-body">{{if .Detail.Task.Requirements}}{{if and .Detail.Task.Requirements.Questions (ne .Detail.Task.Requirements.Questions .Detail.Task.DraftComment)}}<h3>Questions from the assessment</h3>
+<pre class="prose">{{.Detail.Task.Requirements.Questions}}</pre>{{end}}{{end}}
+{{if .Detail.Task.DraftComment}}<pre id="question-draft" class="prose draft">{{.Detail.Task.DraftComment}}</pre>
+<div class="form-footer">
+<button type="button" class="button" data-copy="question-draft">Copy questions</button>{{if .Detail.Task.CommentURL}}<p class="hint">Posted: {{.Detail.Task.CommentURL}}</p>{{else if canPost .Detail.Task .Settings}}<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=requirements">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="post_comment">
+<input type="hidden" name="hash" value="{{.Detail.Task.CommentHash}}">
+<label class="check-label">
+<input type="checkbox" required> I approve posting this exact draft to the task’s GitLab source.</label>
+<button class="button" type="submit">Post to GitLab</button>
+</form>{{else}}<p class="hint">Copy this draft to share it. Direct posting needs a linked GitLab source, configured access, enabled posting, and an idle task.</p>{{end}}</div>{{else}}<p class="muted-text">After analysis, prepare a draft to copy or post with explicit approval. You can paste stakeholder answers into the revised specification below.</p>{{end}}</div>
+</section>
+{{if canRevise .Detail.Task}}<details class="panel" id="revise-context" {{if eqstate .Detail.Task.State "AWAITING_CLARIFICATION"}}open{{end}}>
+<summary>Revise requirements or add answers</summary>
+<div class="panel-body">
+<p class="hint">This replaces the specification and clears current scope and plan approvals. Previous decisions stay in the timeline. After saving, start requirements analysis again.</p>
+<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=requirements">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="request_changes">
+<div class="field">
+<label for="revised-text">Updated specification, including answers</label>
+<textarea id="revised-text" name="text" rows="8" required>{{formValue .Form "text" .Detail.Task.Description}}</textarea>
+</div>
+<div class="field">
+<label for="change-reason">What changed, and why?</label>
+<input id="change-reason" name="rationale" value="{{formValue .Form "rationale" ""}}" required>
+</div>
+<button class="button">Save revised requirements</button>
+</form>{{if .Detail.Task.Source}}<form class="spaced" method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=requirements">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="refresh_ticket">
+<button class="button">Fetch latest GitLab source</button>
+<p class="hint">Changed source content clears current approvals and requires a new analysis.</p>
+</form>{{end}}</div>
+</details>{{end}}
+{{end}}
+
+{{define "plan"}}{{if .Detail.Task.Plan}}<section class="panel">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Minimal change, explicit acceptance</p>
+<h2>Implementation plan</h2>
+</div>{{if .Detail.Task.ApprovedPlanHash}}<span class="badge success">Human approved</span>{{else}}<span class="badge warning">Recommendation</span>{{end}}</div>
+<div class="panel-body">
+<p class="lead">{{.Detail.Task.Plan.Summary}}</p>
+<pre class="prose">{{.Detail.Task.Plan.Markdown}}</pre>
+<div class="two-column">
+<div>
+<h3>Affected paths</h3>
+<ul class="file-list">{{range .Detail.Task.Plan.Files}}<li>
+<code>{{.}}</code>
+</li>{{else}}<li>No paths reported.</li>{{end}}</ul>
+</div>
+<div>
+<h3>Risks &amp; dependencies</h3>
+<ul class="readable-list">{{range .Detail.Task.Plan.Risks}}<li>{{.}}</li>{{else}}<li>No additional risks reported by the planner.</li>{{end}}</ul>
+</div>
+</div>{{if .Detail.Task.Plan.OpenDecisions}}<div class="notice warning">
+<strong>Resolve these decisions before approval</strong>
+<p>Update the requirements with your decision so the workflow can produce a revised plan.</p>
+<a class="button small" href="?tab=requirements#revise-context">Revise requirements →</a>
+<ul>{{range .Detail.Task.Plan.OpenDecisions}}<li>{{.}}</li>{{end}}</ul>
+</div>{{end}}<p class="hint">Plan hash <code>{{.Detail.Task.PlanHash}}</code>
+<br>Scope hash <code>{{.Detail.Task.Plan.ScopeHash}}</code>
+</p>
+</div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable evidence table">
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Verification method</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>{{range .Detail.Task.Plan.Acceptance}}<tr>
+<td>
+<code>{{.RequirementID}}</code>
+</td>
+<td>{{.Method}}</td>
+<td>{{join .CheckNames ", "}}</td>
+</tr>{{end}}</tbody>
+</table>
+</div>{{if canApprovePlan .Detail.Task}}<form class="panel-form" method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=plan">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="approve_plan">
+<input type="hidden" name="hash" value="{{.Detail.Task.PlanHash}}">
+<div class="field">
+<label for="plan-rationale">Approval note</label>
+<input id="plan-rationale" name="rationale" value="{{formValue .Form "rationale" ""}}" placeholder="Record any constraints for this approved implementation." required>
+</div>
+<label class="check-label">
+<input type="checkbox" required> I approve this plan and authorize implementation in the task’s isolated worktree.</label>
+<div class="form-footer">
+<p>This approval binds to the displayed plan and scope versions.</p>
+<button class="button primary">{{if .Detail.Task.NativeFirst}}Approve plan &amp; prepare workspace{{else}}Approve plan &amp; start{{end}} →</button>
+</div>
+</form>{{end}}</section>{{else}}<section class="panel">
+<div class="empty-state">
+<span class="empty-symbol" aria-hidden="true">▱</span>
+<h2>A plan grounded in approved scope.</h2>
+<p>Once you approve the requirements, the planning agent will map code changes, risks, and acceptance checks here.</p>
+<a class="button" href="?tab=requirements#task-content">View requirements →</a>
+</div>
+</section>{{end}}{{end}}
+
+{{define "reviews"}}<section class="review-principle">
+<span class="review-model">{{label .Detail.Task.Implementer}}<small>Implements and responds</small>
+</span>
+<span class="role-arrow" aria-hidden="true">⇄</span>
+<span class="review-model">{{label .Detail.Task.Reviewer}}<small>Independently reviews</small>
+</span>
+<p>Model agreement is one signal. Executed checks, requirement coverage, and resolved material findings determine readiness.</p>
+</section>
+{{range .Detail.Task.Reviews}}<section class="panel">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Independent review · {{.Reviewer}}</p>
+<h2>Round {{.Round}}</h2>
+</div>
+<span class="badge muted">{{len .Findings}} findings</span>
+</div>
+<div class="panel-body">
+<p>{{.Summary}}</p>{{if .ScopeDrift}}<div class="notice warning">
+<strong>Scope drift reported</strong>
+<ul>{{range .ScopeDrift}}<li>{{.}}</li>{{end}}</ul>
+</div>{{end}}{{range .Findings}}<article class="finding">
+<header>
+<span class="badge {{tone .Severity}}">{{label .Severity}}</span>
+<span class="badge {{tone .Status}}">{{label .Status}}</span>
+<code>{{.ID}}</code>
+</header>
+<h3>{{.Title}}</h3>{{if .File}}<p class="hint">
+<code>{{.File}}{{if .Line}}:{{.Line}}{{end}}</code>
+</p>{{end}}<div class="finding-columns">
+<div>
+<h4>Reviewer evidence</h4>
+<p>{{.Evidence}}</p>
+<h4>Impact</h4>
+<p>{{.Impact}}</p>
+<h4>Proposed remedy</h4>
+<p>{{.Remedy}}</p>
+</div>
+<div>
+<h4>Implementer response</h4>
+<p>{{if .Response}}{{.Response}}{{else}}No response recorded in this round. Later responses are retained below.{{end}}</p>
+</div>
+</div>
+</article>{{else}}<div class="quiet-inbox">
+<span aria-hidden="true">✓</span>
+<p>No findings in this review round. Final verification is still a separate gate.</p>
+</div>{{end}}<p class="hint">Immutable review artifact <code>{{short .ArtifactHash}}</code>
+</p>
+</div>
+</section>{{else}}<section class="panel">
+<div class="empty-state">
+<span class="empty-symbol" aria-hidden="true">⇄</span>
+<h2>A second perspective, with evidence.</h2>
+<p>After implementation and checks, the other model receives the ticket, approved scope, diff, and test results for a read-only review.</p>
+</div>
+</section>{{end}}
+{{if .Detail.Task.Fixes}}<section class="panel">
+<div class="section-heading">
+<h2>Implementer response history</h2>
+<span class="muted-text">Original review rounds remain intact</span>
+</div>
+<div class="panel-body">{{range $i,$fix:=.Detail.Task.Fixes}}<article class="finding">
+<h3>{{$fix.Summary}}</h3>{{range $fix.Responses}}<div class="response-row">
+<code>{{.ID}}</code>
+<span class="badge {{tone .Status}}">{{label .Status}}</span>
+<p>{{.Response}}</p>
+<p class="hint">{{.Evidence}}</p>
+</div>{{end}}</article>{{end}}</div>
+</section>{{end}}{{end}}
+
+{{define "results"}}
+{{if .Detail.Task.Verification}}<section class="panel">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Requirement-by-requirement evidence</p>
+<h2>Engineering verification</h2>
+</div>
+<span class="badge {{tone .Detail.Task.Verification.Recommendation}}">{{label .Detail.Task.Verification.Recommendation}}</span>
+</div>
+<div class="panel-body">
+<p class="lead">{{.Detail.Task.Verification.Summary}}</p>{{if .Detail.Task.Verification.ScopeDrift}}<div class="notice warning">
+<strong>Scope drift</strong>
+<ul>{{range .Detail.Task.Verification.ScopeDrift}}<li>{{.}}</li>{{end}}</ul>
+</div>{{end}}</div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable evidence table">
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Result</th>
+<th>Evidence</th>
+<th>Executed checks</th>
+</tr>
+</thead>
+<tbody>{{range .Detail.Task.Verification.Criteria}}<tr>
+<td>
+<code>{{.RequirementID}}</code>
+</td>
+<td>
+<span class="badge {{tone .Status}}">{{label .Status}}</span>
+</td>
+<td>{{.Evidence}}</td>
+<td>{{join .CheckNames ", "}}</td>
+</tr>{{end}}</tbody>
+</table>
+</div>{{if .Detail.Task.Verification.Risks}}<div class="panel-body">
+<h3>Remaining risks</h3>
+<ul class="readable-list">{{range .Detail.Task.Verification.Risks}}<li>{{.}}</li>{{end}}</ul>
+</div>{{end}}</section>{{else}}<div class="notice">
+<strong>Verification is pending</strong>
+<span>Only checks actually executed and criteria supported by evidence will be marked verified.</span>
+</div>{{end}}
+<section class="panel">
+<div class="section-heading">
+<h2>Latest check results</h2>
+<span class="badge muted">{{len .Detail.Task.Checks}} recorded</span>
+</div>
+<p class="panel-body hint">Results from the latest check attempt, with the tested source version shown for each result. <a href="?tab=timeline#task-content">Earlier attempts and failures are retained in the timeline artifacts →</a></p>
+<div class="panel-body">{{range .Detail.Task.Checks}}<details class="check-result">
+<summary>
+<span class="badge {{if eq .ExitCode 0}}success{{else}}danger{{end}}">{{if eq .ExitCode 0}}Passed{{else}}Failed{{end}}</span>
+<strong>{{.Name}}</strong>
+<span class="hint">{{duration .DurationMS}} · exit {{.ExitCode}}</span>{{if .SnapshotHash}}{{if eq .SnapshotHash $.Detail.Task.SnapshotHash}}<span class="badge info">Current candidate</span>{{else}}<span class="badge muted">Earlier candidate</span>{{end}}{{else}}<span class="badge warning">Source version unavailable</span>{{end}}
+</summary>
+<div class="check-body">
+<p>
+<code>{{join .Argv " "}}</code>
+</p>
+<p class="hint">{{when .StartedAt}} · snapshot {{short .SnapshotHash}}</p>
+<h4>Standard output</h4>
+<pre class="log">{{if .Stdout}}{{.Stdout}}{{else}}No output recorded.{{end}}</pre>
+<h4>Standard error</h4>
+<pre class="log">{{if .Stderr}}{{.Stderr}}{{else}}No error output recorded.{{end}}</pre>
+</div>
+</details>{{else}}<p class="muted-text">No checks have run yet.</p>{{end}}</div>
+</section>
+<section class="panel">
+<div class="section-heading">
+<h2>Changed files &amp; diff</h2>
+<span class="muted-text">{{len .Detail.Task.ChangedFiles}} paths</span>
+</div>
+<div class="panel-body">
+<ul class="file-list">{{range .Detail.Task.ChangedFiles}}<li>
+<code>{{.}}</code>
+</li>{{else}}<li>No changed paths recorded yet.</li>{{end}}</ul>{{if .Detail.Task.Diff}}<details>
+<summary>Inspect exact diff</summary>
+<pre class="log diff" data-diff>{{.Detail.Task.Diff}}</pre>
+</details>{{end}}<p class="hint">Current candidate version <code>{{if .Detail.Task.SnapshotHash}}{{.Detail.Task.SnapshotHash}}{{else}}No implementation snapshot yet{{end}}</code>
+</p>
+</div>
+</section>
+{{if .Detail.Task.MRDraft}}<section class="panel">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Copy-ready handoff</p>
+<h2>Merge request draft</h2>
+</div>
+<span class="badge muted">No remote action</span>
+</div>
+<div class="panel-body">
+<pre id="mr-draft" class="prose draft">{{.Detail.Task.MRDraft}}</pre>
+<div class="form-footer">
+<button type="button" class="button" data-copy="mr-draft">Copy MR draft</button>
+<p>Copy this description into your normal merge request flow. Copying does not push a branch or create an MR.</p>
+</div>
+</div>
+</section>{{end}}
+{{if eqstate .Detail.Task.State "READY_FOR_HUMAN_REVIEW"}}<section class="panel handoff-panel">
+<div class="section-heading">
+<div>
+<p class="eyebrow">The final decision is yours</p>
+<h2>Ready for human handoff</h2>
+</div>
+</div>
+<div class="panel-body">
+<p>Review the exact diff, check evidence, and remaining risks above. The working branch is <code>{{.Detail.Task.Branch}}</code>. Push, merge request creation, merge, and deployment remain human-controlled operations.</p>
+<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=results">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="complete">
+<div class="field">
+<label for="completion-rationale">Review conclusion</label>
+<input id="completion-rationale" name="rationale" value="{{formValue .Form "rationale" ""}}" placeholder="Record your acceptance or handoff decision." required>
+</div>
+<label class="check-label">
+<input type="checkbox" required> I have reviewed the evidence and accept this task’s handoff.</label>
+<button class="button primary">Mark human review complete</button>
+</form>
+</div>
+</section>{{end}}
+{{end}}
+
+{{define "timeline"}}<section class="panel">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Every transition, kept in order</p>
+<h2>Task timeline</h2>
+</div>
+<span class="badge muted">{{len .Detail.Events}} events</span>
+</div>
+<ol class="timeline panel-body">{{range .Detail.Events}}<li>
+<div class="timeline-dot {{tone .To}}">
+</div>
+<div>
+<div class="timeline-heading">
+<strong>{{label .To}}</strong>
+<time>{{when .At}}</time>
+</div>
+<p>{{.Message}}</p>
+<span class="hint">{{.Actor}}{{if .From}} · {{label .From}} → {{label .To}}{{end}}</span>
+</div>
+</li>{{else}}<li>
+<p>No events recorded yet.</p>
+</li>{{end}}</ol>
+</section>
+<section class="panel">
+<div class="section-heading">
+<h2>Human decision history</h2>
+</div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable evidence table">
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Actor / time</th>
+<th>Artifact</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>{{range .Detail.Decisions}}<tr>
+<td>{{label .Kind}}</td>
+<td>{{.Actor}}<span class="cell-sub">{{when .At}}</span>
+</td>
+<td>
+<code>{{short .ArtifactHash}}</code>
+</td>
+<td>{{.Rationale}}</td>
+</tr>{{else}}<tr>
+<td colspan="4" class="muted-text">No human approvals have been recorded.</td>
+</tr>{{end}}</tbody>
+</table>
+</div>
+</section>
+{{template "runs" .}}
+<section class="panel">
+<div class="section-heading">
+<h2>Immutable artifacts</h2>
+<span class="muted-text">Raw reports and source snapshots</span>
+</div>
+<div class="panel-body">{{range .Detail.Artifacts}}<details class="artifact">
+<summary>
+<strong>{{label .Kind}}</strong> <code>{{short .Hash}}</code>
+<span class="hint">{{when .CreatedAt}}</span>
+</summary>
+<p class="hint">SHA-256 <code>{{.Hash}}</code>
+</p>
+<pre class="log">{{.Content}}</pre>
+</details>{{else}}<p class="muted-text">No artifacts recorded yet.</p>{{end}}</div>
+</section>{{end}}
+
+{{define "runs"}}<section class="panel">
+<div class="section-heading">
+<h2>Agent runs</h2>
+<span class="muted-text">{{if .Detail.Task.Simulated}}Simulated agent responses{{else}}Recorded CLI versions and outcomes{{end}}</span>
+</div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable evidence table">
+<table>
+<thead>
+<tr>
+<th>Agent / role</th>
+<th>CLI version</th>
+<th>Started</th>
+<th>Elapsed</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>{{range .Detail.Task.Runs}}<tr>
+<td>{{label .Provider}}<span class="cell-sub">{{label .Role}}</span>
+</td>
+<td>
+<code>{{.Version}}</code>
+</td>
+<td>{{when .StartedAt}}</td>
+<td class="mono">{{duration .DurationMS}}</td>
+<td>
+{{if $.Detail.Task.Simulated}}<span class="badge muted">Simulated response</span>{{else}}<span class="badge {{runTone .}}">{{runOutcome .}}</span>{{end}}
+<span class="cell-sub">Process exit {{.ExitCode}}</span>{{if .Error}}<p class="cell-note">{{.Error}}</p>{{end}}<span class="cell-sub">Artifact {{short .ArtifactHash}}</span>
+</td>
+</tr>{{else}}<tr>
+<td colspan="5" class="muted-text">No agent runs yet. Provider usage and cost are shown only when reliably available.</td>
+</tr>{{end}}</tbody>
+</table>
+</div>
+</section>{{end}}
+
+{{define "settings"}}<div class="page-heading">
+<div>
+<p class="eyebrow">Workspace configuration</p>
+<h1>Workspace setup.</h1>
+<p>Choose the tools, repositories, and limits your agents work within.</p>
+</div>
+<span class="badge muted">Local configuration</span>
+</div>
+<ol class="setup-steps" aria-label="Setup order">
+<li>
+<strong>Check your agents</strong>
+<span>Confirm installation and sign-in below.</span>
+</li>
+<li>
+<strong>Register a repository</strong>
+<span>Choose a base branch and verification checks.</span>
+</li>
+<li>
+<strong>Create your first task</strong>
+<span>Paste an outcome, then review its scope.</span>
+</li>
+</ol>
+<section class="panel">
+<div class="section-heading">
+<h2>Tools &amp; connection status</h2>
+<span class="muted-text">{{if .CapabilitiesChecked}}Checked when this page opens{{else}}Connection checks not refreshed{{end}}</span>
+</div>
+<div class="capabilities panel-body">{{range .Capabilities}}<article>
+<div>
+<h3>{{label .Provider}}</h3>
+<span class="badge {{if .Available}}success{{else}}warning{{end}}">{{if .Available}}Available{{else}}Needs setup{{end}}</span>
+</div>
+<p>
+<code>{{.Version}}</code>
+</p>
+<p class="hint">{{.Path}}</p>
+<p>{{.Detail}}</p>
+</article>{{else}}<p>Connection checks were not refreshed after this form error. <a href="/settings">Refresh settings to check connections</a> after copying any unsaved entries.</p>{{end}}</div>
+</section>
+<form method="post" action="/settings">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<section class="panel">
+<div class="section-heading">
+<h2>Agent execution</h2>
+<span class="badge muted">Both providers required for peer review</span>
+</div>
+<div class="panel-form form-grid">
+<div class="field">
+<label for="codex-path">Codex executable</label>
+<input id="codex-path" name="codex_path" value="{{.Settings.CodexPath}}" required>
+<p class="hint">Use the command name or full executable path. The server checks installed capabilities.</p>
+</div>
+<div class="field">
+<label for="claude-path">Claude executable</label>
+<input id="claude-path" name="claude_path" value="{{.Settings.ClaudePath}}" required>
+<p class="hint">Sign in locally with <code>claude auth login</code> when you are ready to enable Claude runs.</p>
+</div>
+<div class="field">
+<label for="rounds">Maximum review rounds</label>
+<input id="rounds" type="number" name="max_rounds" min="1" max="10" value="{{.Settings.MaxRounds}}" required>
+<p class="hint">Maximum review and fix cycles before the task needs your decision.</p>
+</div>
+<div class="field">
+<label for="timeout">Run timeout (seconds)</label>
+<input id="timeout" type="number" name="timeout_seconds" min="10" max="7200" value="{{.Settings.TimeoutSeconds}}" required>
+<p class="hint">Applies to each agent run or check. 900 seconds = 15 minutes.</p>
+</div>
+<div class="field">
+<label for="output-limit">Output limit (bytes)</label>
+<input id="output-limit" type="number" name="max_output_bytes" min="4096" max="8388608" value="{{.Settings.MaxOutputBytes}}" required>
+<p class="hint">Caps captured output per run. 1,048,576 bytes = 1 MiB. Exceeding the limit stops that run.</p>
+</div>
+<div class="field">
+<label for="concurrency">Concurrent tasks</label>
+<input id="concurrency" type="number" name="concurrency" min="1" max="1" value="{{.Settings.Concurrency}}" required>
+<p class="hint">Single-task execution preserves isolation in this release.</p>
+</div>
+</div>
+</section>
+<section class="panel">
+<div class="section-heading">
+<h2>GitLab connection</h2>
+<span class="badge muted">Optional · pasted tasks work without it</span>
+</div>
+<div class="panel-form">
+<div class="form-grid">
+<div class="field">
+<label for="gitlab-url">GitLab instance URL</label>
+<input id="gitlab-url" name="gitlab_url" type="url" value="{{.Settings.GitLabURL}}" required>
+</div>
+<div class="field">
+<label for="token-env">Token environment variable name</label>
+<input id="token-env" name="gitlab_token_env" value="{{.Settings.GitLabTokenEnv}}" required>
+<p class="hint">Enter a variable name, never the token itself. Secret values are never stored in settings or displayed.</p>
+</div>
+</div>
+<label class="check-label">
+<input type="checkbox" name="allow_gitlab_post" {{if .Settings.AllowGitLabPost}}checked{{end}}> Enable posting approved clarification drafts</label>
+<p class="hint">Each post still requires a separate human action on its exact preview. Enabling this does not post anything.</p>
+</div>
+</section>
+<section class="panel">
+<div class="section-heading">
+<h2>Record retention</h2>
+</div>
+<div class="panel-form">
+<div class="field narrow">
+<label for="retention">Completed log retention (days)</label>
+<input id="retention" name="retention_days" type="number" min="1" max="3650" value="{{.Settings.RetentionDays}}" required>
+<p class="hint">Used by explicit engineer prune cleanup for old human-completed tasks. Preview first; -confirm deletes raw run/check logs. Approvals, final results, and worktrees remain. No automatic purge runs.</p>
+</div>
+<div class="form-footer">
+<p>Scope and plan gates always remain enabled.</p>
+<button class="button primary">Save configuration</button>
+</div>
+</div>
+</section>
+</form>
+<section class="panel" id="repositories">
+<div class="section-heading">
+<div>
+<p class="eyebrow">Explicitly registered working roots</p>
+<h2>Repositories</h2>
+</div>
+<span class="count">{{len .Repositories}}</span>
+</div>{{range .Repositories}}<article class="repository-card">
+<div>
+<h3>{{.Name}}</h3>
+<p>
+<code>{{.Path}}</code>
+</p>
+<p class="hint">Base branch: {{.BaseBranch}}{{if .GitLabProject}} · GitLab: {{.GitLabProject}}{{end}}</p>
+</div>
+<details>
+<summary>{{len .Checks}} configured checks</summary>
+<pre class="log">{{json .Checks}}</pre>
+</details>
+</article>{{else}}<p class="panel-body muted-text">No local repositories registered yet.</p>{{end}}<form class="panel-form repository-form" method="post" action="/repositories">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<h3>Add a repository</h3>
+<div class="form-grid">
+<div class="field">
+<label for="repo-name">Display name</label>
+<input id="repo-name" name="name" value="{{formValue .Form "name" ""}}" placeholder="My application" required>
+</div>
+<div class="field">
+<label for="repo-path">Absolute local path</label>
+<input id="repo-path" name="path" value="{{formValue .Form "path" ""}}" placeholder="/Users/you/development/application" required>
+</div>
+<div class="field">
+<label for="base-branch">Base branch</label>
+<input id="base-branch" name="base_branch" value="{{formValue .Form "base_branch" "main"}}" required>
+</div>
+<div class="field">
+<label for="gitlab-project">GitLab project path or ID <span class="optional">Optional</span>
+</label>
+<input id="gitlab-project" name="gitlab_project" value="{{formValue .Form "gitlab_project" ""}}" placeholder="team/application">
+</div>
+</div>
+<div class="field">
+<h3>Verification commands</h3>
+<p class="hint">Add the tests, build, or other checks this repository needs. Commands run in disposable copies of the task’s code. Separate arguments explicitly; shell operators such as &amp;&amp; are not supported.</p>
+<div class="check-editor" id="check-editor" hidden>
+<div id="command-list">
+</div>
+<button type="button" class="button small" id="add-command">+ Add a check</button>
+</div>
+<details id="checks-json" open>
+<summary>Advanced: command JSON</summary>
+<label for="checks">Check definitions</label>
+<textarea class="mono" id="checks" name="checks" rows="5" spellcheck="false" required>{{formValue .Form "checks" `[{"name":"tests","argv":["go","test","./..."]}]`}}</textarea>
+<p class="hint">Each check has a name and an argument array, starting with the executable.</p>
+</details>
+<p class="hint" id="checks-feedback" role="status">
+</p>
+</div>
+<div class="form-footer">
+<p>The repository must have a valid base branch. User changes are never reset, stashed, or cleaned.</p>
+<button class="button primary">Register repository</button>
+</div>
+</form>
+</section>{{end}}

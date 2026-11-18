@@ -1,0 +1,10 @@
+.local/
+bin/
+/output/
+/tmp/
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+.env
+coverage.out

@@ -1,0 +1,55 @@
+{{define "native"}}
+{{$t := .Detail.Task}}{{$phase := nativePhase $t}}
+<section class="native-route" aria-label="Your development workflow">
+  <div class="native-route-step {{if eq $phase "plan"}}current{{end}}"><span class="route-number">01</span><strong>Shape the work</strong><small>Requirements &amp; plan · this app</small></div><span class="route-arrow" aria-hidden="true">↗</span>
+  <div class="native-route-step {{if eq $phase "build"}}current{{end}}"><span class="route-number">02</span><strong>Build together</strong><small>You + {{label $t.Implementer}} · native workspace</small></div><span class="route-arrow" aria-hidden="true">↘</span>
+  <div class="native-route-step {{if eq $phase "review"}}current{{end}}"><span class="route-number">03</span><strong>Challenge &amp; verify</strong><small>{{label $t.Reviewer}} ↔ {{label $t.Implementer}} · this app</small></div><span class="route-arrow" aria-hidden="true">↗</span>
+  <div class="native-route-step {{if eq $phase "finish"}}current{{end}}"><span class="route-number">04</span><strong>Decide the commit</strong><small>You + {{label $t.Implementer}} · native workspace</small></div>
+</section>
+
+{{if eqstate $t.State "PAUSING"}}
+<section class="panel native-ownership"><span class="native-signal pending" aria-hidden="true"></span><div><p class="eyebrow">Handoff in progress</p><h2>Waiting for the active process to stop.</h2><p>Its final record and cleanup must finish before you edit. This task will stay paused when control is ready.</p></div></section>
+{{else if eqstate $t.State "NATIVE_CONTROL"}}
+<section class="panel native-ownership"><span class="native-signal" aria-hidden="true"></span><div><p class="eyebrow">Control · you</p><h2>Your workspace. Your conversation.</h2><p>The app has paused this task. Work with {{if $t.Native}}{{label $t.Native.Provider}}{{else}}Codex{{end}} on the approved plan, then bring the candidate back for review.</p></div><span class="badge success">Automation paused</span></section>
+<div class="native-columns">
+<section class="panel"><div class="section-heading"><h2>Continue in your native tool</h2><span class="badge muted">Same task worktree</span></div><div class="panel-body">
+{{if $t.Native}}{{if $t.Native.SessionID}}
+{{template "native-session" .}}
+{{else}}
+<p>Create a saved steering conversation with the approved context. Preparing it does not generate a model response.</p>
+<form method="post" action="/tasks/{{$t.ID}}/actions?tab=native"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="kind" value="native_prepare"><input type="hidden" name="hash" value="{{$t.Native.ID}}"><button class="button primary">Prepare {{label $t.Native.Provider}} handoff ↗</button></form>
+{{end}}{{end}}
+<dl class="metadata native-metadata"><dt>Worktree</dt><dd><code>{{$t.Worktree}}</code></dd><dt>Branch</dt><dd><code>{{$t.Branch}}</code></dd><dt>Approved plan</dt><dd><code>{{short $t.ApprovedPlanHash}}</code></dd></dl>
+</div></section>
+<section class="panel native-return"><div class="section-heading"><h2>Bring it back for review</h2><span class="badge info">{{label $t.Reviewer}} ↔ {{label $t.Implementer}}</span></div><div class="panel-body"><p>Checks run first. {{label $t.Reviewer}} then critiques the candidate, {{label $t.Implementer}} responds and fixes findings, and final verification checks the result against your approved requirements.</p>
+<form method="post" action="/tasks/{{$t.ID}}/actions?tab=native"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="kind" value="native_return">{{if $t.Native}}<input type="hidden" name="hash" value="{{$t.Native.ID}}">{{end}}
+<div class="field"><label for="native-note">What should the reviewers know?</label><textarea id="native-note" name="rationale" rows="4" required placeholder="Summarize the implementation, decisions, and anything you want challenged.">{{formValue .Form "rationale" ""}}</textarea></div>
+<label class="check-label"><input type="checkbox" required> I have stopped native agent turns and other edits to this worktree.</label>
+<p class="hint">The app cannot stop a separately opened desktop or terminal session. Returning control starts fresh checks and review; it does not commit code.</p><button class="button primary">Return for checks &amp; review →</button></form>
+</div></section></div>
+{{else if and (or (eqstate $t.State "READY_FOR_HUMAN_REVIEW") (eqstate $t.State "COMPLETED")) (not (currentFinalEvidence $t))}}
+<section class="panel"><div class="empty-state"><h2>The review evidence needs renewal.</h2><p>The retained checks and independent review are not bound to this exact candidate. Revalidate the work before preparing a final native handoff.</p>{{if canTakeControl $t}}<form method="post" action="/tasks/{{$t.ID}}/actions?tab=native"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="kind" value="native_takeover"><input type="hidden" name="provider" value="{{$t.Implementer}}"><button class="button">Take control, then return for fresh review →</button></form>{{else}}<a class="button" href="?tab=results#task-content">Inspect the retained results →</a>{{end}}</div></section>
+{{else if or (eqstate $t.State "READY_FOR_HUMAN_REVIEW") (eqstate $t.State "COMPLETED")}}
+<section class="panel native-ownership"><span class="native-signal" aria-hidden="true"></span><div><p class="eyebrow">Review cycle complete</p><h2>Back to {{label $t.Implementer}} for your commit decision.</h2><p>Review the evidence, discuss the final diff, and decide how to commit in {{label $t.Implementer}}. This app has not committed, pushed, or merged anything.</p></div><a class="button" href="?tab=results#task-content">Inspect results →</a></section>
+<section class="panel"><div class="section-heading"><h2>Return with the latest review context</h2></div><div class="panel-body">
+{{if not $t.Simulated}}<form method="post" action="/tasks/{{$t.ID}}/actions?tab=native"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="kind" value="native_finish">{{if $t.Native}}<input type="hidden" name="hash" value="{{$t.Native.ID}}">{{end}}<input type="hidden" name="rationale" value="Native turns are stopped; prepare final evidence for my commit decision."><label class="check-label"><input type="checkbox" required> Any previous native agent turn is stopped.</label><button class="button primary">Prepare return to {{label $t.Implementer}} ↗</button></form>{{end}}
+{{if $t.Native}}{{if not $t.Native.FinalPreparedAt.IsZero}}<div class="spaced">{{template "native-session" .}}</div>{{end}}{{end}}
+<p class="hint">The final handoff carries the latest findings, fixes, checks and verification. Your native steering chat is separate from the independent reviewer’s conversation.</p></div></section>
+{{else}}
+<section class="panel"><div class="empty-state"><span class="empty-symbol" aria-hidden="true">↗</span><h2>{{if $t.Worktree}}The app has this review cycle.{{else}}Plan here. Build in Codex.{{end}}</h2><p>{{if $t.Worktree}}Follow the findings and responses in Peer review. Take control if you need to steer the implementation yourself.{{else}}Approve the requirements and implementation plan first. The app will prepare an isolated worktree, then hand control to you.{{end}}</p>
+{{if canTakeControl $t}}<form method="post" action="/tasks/{{$t.ID}}/actions?tab=native"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="kind" value="native_takeover"><input type="hidden" name="provider" value="{{$t.Implementer}}"><button class="button">Pause &amp; take control in {{label $t.Implementer}} ↗</button></form>{{else}}<a class="button" href="?tab={{if $t.Worktree}}reviews{{else}}plan{{end}}#task-content">{{if $t.Worktree}}Follow peer review{{else}}View the plan{{end}} →</a>{{end}}
+</div></section>
+{{end}}
+
+{{if $t.Native}}<details class="panel native-context"><summary>Shared context &amp; terminal control</summary><div class="panel-body"><p>This is a labeled handoff of the app’s recorded requirements, plan and evidence. Native chat messages stay in the native tool; they are not automatically mirrored into this app.</p><dl class="metadata"><dt>Context file</dt><dd><code>{{$t.Native.ContextPath}}</code></dd><dt>Handoff</dt><dd><code>{{$t.Native.ID}}</code></dd>{{if $t.Native.SessionID}}<dt>Native session</dt><dd><code>{{$t.Native.SessionID}}</code></dd>{{end}}</dl><pre class="prose" id="native-prompt">{{$t.Native.Prompt}}</pre><button type="button" class="button small" data-copy="native-prompt">Copy steering prompt</button><p class="hint">You can also use <code>engineer native</code> from your terminal to inspect ownership or return for review. The steering prompt includes the exact local commands.</p></div></details>{{end}}
+{{end}}
+
+{{define "native-session"}}
+{{$n := .Detail.Task.Native}}
+{{if eq $n.Provider "codex"}}
+{{if nativeURL $n.OpenURL}}<a class="button primary" href="{{nativeURL $n.OpenURL}}">Open saved chat in Codex ↗</a>{{end}}
+<span hidden id="native-current-prompt">{{$n.Prompt}}</span> <button type="button" class="button" data-copy="native-current-prompt">Copy latest context prompt</button>
+<p class="hint">Context is prepared for your next message; it may not appear as a visible chat turn yet. Paste the latest context prompt when continuing an already open chat. Uses your normal Codex profile. If desktop cannot find the chat, use the resume command below, then type <code>/app</code>. Start by asking Codex to read the shared context file.</p>
+{{else}}<p>Start this saved session in Claude Code’s terminal. Your normal Claude configuration and permissions apply.</p><pre class="command-output" id="native-start">{{$n.StartCommand}}</pre><button type="button" class="button small" data-copy="native-start">Copy first-launch command</button>{{end}}
+<details class="native-command"><summary>{{if eq $n.Provider "codex"}}Terminal fallback{{else}}Resume after the first launch{{end}}</summary><pre class="command-output" id="native-resume">{{$n.ResumeCommand}}</pre><button type="button" class="button small" data-copy="native-resume">Copy resume command</button></details>
+{{end}}

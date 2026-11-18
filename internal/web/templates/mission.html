@@ -1,0 +1,131 @@
+{{define "mission-composer"}}<details class="panel mission-composer" id="new-task" {{if or .Form (not .Tasks)}}open{{end}}>
+<summary class="composer-summary"><span class="composer-plus" aria-hidden="true">+</span><span><strong>Define the next mission</strong><small>Start with an outcome. Shape the scope together.</small></span><span aria-hidden="true">↗</span></summary>
+<div class="section-heading">
+<div>
+<p class="eyebrow">Start with the outcome</p>
+<h2>Add work</h2>
+</div>
+<span class="badge muted">Scope + plan approval before building</span>
+</div>{{if .Repositories}}<form class="panel-form" method="post" action="/tasks">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<div class="field">
+<label for="title">Task title</label>
+<input id="title" name="title" value="{{formValue .Form "title" ""}}" placeholder="What should this work achieve?" maxlength="200" required>
+</div>
+<div class="form-grid">
+<div class="field">
+<label for="repository">Repository</label>
+<select id="repository" name="repository_id">{{range .Repositories}}<option value="{{.ID}}" {{if eq (formValue $.Form "repository_id" "") .ID}}selected{{end}}>{{.Name}} · {{.BaseBranch}}</option>{{end}}</select>
+<p class="hint">The registered base branch is captured before work begins.</p>
+</div>
+<div class="field">
+<label for="implementer">Your development team</label>
+<select id="implementer" name="implementer">
+<option value="codex" {{if eq (formValue .Form "implementer" "codex") "codex"}}selected{{end}}>You + Codex build · Claude critiques</option>
+<option value="claude" {{if eq (formValue .Form "implementer" "codex") "claude"}}selected{{end}}>You + Claude build · Codex critiques</option>
+</select>
+</div>
+<div class="field">
+<label for="priority">Priority</label>
+<select id="priority" name="priority">
+<option value="2" {{if eq (formValue .Form "priority" "2") "2"}}selected{{end}}>Normal</option>
+<option value="3" {{if eq (formValue .Form "priority" "2") "3"}}selected{{end}}>High</option>
+<option value="1" {{if eq (formValue .Form "priority" "2") "1"}}selected{{end}}>Low</option>
+</select>
+</div>
+<div class="field">
+<label for="source">GitLab issue or merge request <span class="optional">Optional</span>
+</label>
+<input id="source" name="source" value="{{formValue .Form "source" ""}}" placeholder="Issue #42, merge request !42, or URL">
+<p class="hint">Optional. Requires a GitLab project in repository settings.</p>
+</div>
+</div>
+<div class="field">
+<label for="description">Specification or ticket context</label>
+<textarea id="description" name="description" rows="6" aria-describedby="description-help" placeholder="Describe the business outcome, requested behavior, constraints, and acceptance criteria. Paste the ticket here if GitLab is not connected.">{{formValue .Form "description" ""}}</textarea>
+<p class="hint" id="description-help">Provide a specification or a GitLab source. Pasted text works without GitLab.</p>
+</div>
+<div class="form-footer">
+<p>Plan here. Build with Codex. Return for independent review. You decide what to commit.</p>
+<button class="button primary" type="submit">Create draft task <span aria-hidden="true">→</span>
+</button>
+</div>
+</form>{{else}}<div class="empty-state compact">
+<h3>Connect a local repository first.</h3>
+<p>Register its path, base branch, and checks so every task starts from a known baseline.</p>
+<a class="button primary" href="/settings#repositories">Add a repository →</a>
+</div>{{end}}</details>
+{{end}}
+
+{{define "mission-queue"}}
+<div id="mission-control" data-focus-id="{{(missionSummary .Tasks).FocusID}}">
+<header class="mission-heading">
+  <div><p class="eyebrow"><span class="heading-coordinate">01 /</span> Mission control</p><h1>Engineering,<br><em>in motion.</em></h1></div>
+  <div class="mission-intro"><p>{{(missionSummary .Tasks).Title}}</p><span>{{(missionSummary .Tasks).Detail}}</span><div class="mission-heading-actions"><a class="button primary" href="#new-task">Define a mission <span aria-hidden="true">↗</span></a><button class="button command-shortcut" type="button" data-open-command hidden>Quick jump <kbd>⌘ K</kbd></button></div></div>
+</header>
+<div class="mission-summary-bar" aria-label="Work queue summary">
+  <div class="summary-signal"><span class="summary-value">{{len .Tasks}}</span><span class="summary-label">Missions<br><small>in this workspace</small></span></div>
+  <div class="summary-signal"><span class="summary-value">{{(missionSummary .Tasks).ActiveCount}}</span><span class="summary-label">In motion<br><small>running or queued</small></span></div>
+  <a class="summary-signal" href="#decisions"><span class="summary-value">{{(missionSummary .Tasks).DecisionCount}}</span><span class="summary-label">Decisions<br><small>need your judgment</small></span></a>
+  <div class="summary-signal"><span class="summary-value">{{(missionSummary .Tasks).ReadyCount}}</span><span class="summary-label">At the finish line<br><small>ready for your review</small></span></div>
+</div>
+<div class="mission-layout">
+  <section class="mission-canvas" aria-labelledby="mission-map-title">
+    <div class="canvas-toolbar"><div><span class="eyebrow">The engineering loop</span><h2 id="mission-map-title">A clear path to done.</h2></div><span class="connection-label" data-connection data-state="live" role="status"><span class="online-dot"></span><span data-connection-text>Connecting…</span></span></div>
+    <div class="topology-field">
+      <div class="field-grid" aria-hidden="true"></div>
+      <svg class="topology-wires" viewBox="0 0 1000 440" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="route-gradient" x1="0" x2="1"><stop offset="0%" stop-color="#79eee2"/><stop offset="52%" stop-color="#a5b9fc"/><stop offset="100%" stop-color="#b9a4ef"/></linearGradient></defs>
+        <path class="wire wire-shadow" d="M150 100H610C760 100 840 110 840 220S760 340 610 340H150"/>
+        <path class="wire" d="M150 100H610C760 100 840 110 840 220S760 340 610 340H150"/>
+        <path class="wire-accent" d="M150 100H610C760 100 840 110 840 220S760 340 610 340H150"/>
+        <path class="route-direction" d="m265 94 7 6-7 6m230-12 7 6-7 6m29 228-7 6 7 6m-230-12-7 6 7 6"/>
+      </svg>
+      <div class="field-caption"><span>CONTEXT → CODE → EVIDENCE</span><strong>One connected workflow.</strong><small id="stage-feedback" role="status">Select a stage to see its missions.</small></div>
+      <div class="topology-nodes" role="group" aria-label="Filter missions by engineering stage">{{range missionMap .Tasks}}
+        <button type="button" class="topology-node {{if .Count}}has-missions{{end}}" data-stage="{{.Key}}" aria-pressed="false" aria-label="{{.Label}}: {{.Count}} missions. Filter this stage."><span class="node-core"><span class="node-number">{{printf "%02d" .Number}}</span><span class="node-count">{{.Count}}</span></span><span class="node-label">{{.Label}}</span><span class="node-caption">{{.Caption}}</span></button>
+      {{end}}</div>
+    </div>
+    <div class="map-legend"><span><i class="legend-dot selected"></i> Selected mission</span><span><i class="legend-dot"></i> Missions in this stage</span><span class="map-caption">Your approval connects scope, plan, and handoff.</span></div>
+  </section>
+  <aside class="focus-inspector" id="focus-inspector" aria-label="Selected mission" aria-live="polite" aria-atomic="true">
+    {{if .Tasks}}{{range .Tasks}}{{if eq .ID (missionSummary $.Tasks).FocusID}}{{template "mission-inspector" .}}{{end}}{{end}}{{else}}<div class="focus-placeholder"><span class="inspector-id">YOUR FIRST MISSION</span><div class="empty-orbit" aria-hidden="true"><span>＋</span></div><h2>Begin with a meaningful outcome.</h2><p>Describe the work. Review the scope. Follow the evidence to the final handoff.</p><a class="button primary" href="#new-task">Define a mission ↗</a></div>{{end}}
+  </aside>
+</div>
+<div id="decisions"></div>
+<section class="mission-ledger" id="mission-ledger" aria-labelledby="missions-title">
+  <div class="section-heading"><div><p class="eyebrow">The work ahead</p><h2 id="missions-title">Your missions <span class="count">{{len .Tasks}}</span></h2></div><p class="muted-text">Select to inspect. Open to make a decision.</p></div>
+  {{if .Tasks}}<div class="queue-tools" data-queue-tools hidden><div class="search-field"><label class="sr-only" for="task-search">Search missions</label><input id="task-search" type="search" placeholder="Find a mission…" autocomplete="off"></div><div class="filter-buttons" role="group" aria-label="Filter missions"><button class="filter-button" type="button" data-filter="all" aria-pressed="true">All missions</button><button class="filter-button" type="button" data-filter="needs-decision" aria-pressed="false">Needs a decision</button><button class="filter-button" type="button" data-filter="running" aria-pressed="false">In motion</button><button class="filter-button" type="button" data-filter="ready" aria-pressed="false">Ready to review</button></div><button type="button" class="stage-filter-chip" id="clear-stage" hidden><span id="stage-filter-label"></span> <span aria-hidden="true">×</span><span class="sr-only">Clear stage filter</span></button><p class="hint" id="filter-count" role="status"></p></div>
+  <div class="mission-cards">{{range .Tasks}}<a class="mission-card" href="/tasks/{{.ID}}" data-mission-id="{{.ID}}" data-stage="{{missionStageKey .}}" data-bucket="{{taskBucket .State}}" data-search="{{.Title}} {{label .State}} {{label .Implementer}} {{label .Reviewer}}">
+    <div class="mission-card-top"><span class="inspector-id">{{short .ID}}</span><span class="badge {{tone .State}}">{{label .State}}</span></div><h3 class="mission-card-title">{{.Title}}</h3><div class="mini-route" aria-hidden="true">{{range progress .}}<i class="{{.Status}}"></i>{{end}}</div><div class="mission-card-meta"><span>{{label .Implementer}} <span aria-hidden="true">↔</span> {{label .Reviewer}}</span><span>{{if eq .Priority 3}}High priority{{else if eq .Priority 1}}Low priority{{else}}Normal priority{{end}}</span></div><div class="mission-card-footer"><span>{{if .Simulated}}SIMULATED DEMO{{else}}Updated {{when .UpdatedAt}}{{end}}</span><span>Inspect <span aria-hidden="true">↗</span></span></div>
+  </a>{{end}}</div>
+  <div class="empty-state filter-empty" id="filter-empty" hidden><h3>No missions in this view.</h3><p>Choose another stage or clear your filters.</p><button class="button" type="button" id="clear-filters">Show all missions</button></div>
+  {{else}}<div class="mission-empty"><span class="empty-coordinate" aria-hidden="true">00</span><div><h3>Your next idea starts here.</h3><p>The map fills with your actual work as missions move through the workflow.</p><a class="button" href="#new-task">Create your first mission ↗</a></div></div>{{end}}
+</section>
+{{range .Tasks}}<template data-inspector-for="{{.ID}}">{{template "mission-inspector" .}}</template>{{end}}
+</div>
+{{end}}
+
+{{define "mission-inspector"}}
+<div class="inspector-id"><span>MISSION IN FOCUS</span><span>{{short .ID}}</span></div>
+<div class="inspector-status"><span class="badge {{tone .State}}">{{label .State}}</span>{{if .Simulated}}<span class="simulation-label">Simulation</span>{{end}}</div>
+<h2 class="inspector-heading">{{.Title}}</h2>
+<div class="agent-pair">{{with missionProvider . "codex"}}<div class="agent-tile" data-active="{{.Active}}"><span class="agent-avatar" aria-hidden="true">C<span>↗</span></span><div><strong>{{.Name}}</strong><span class="agent-role">{{.Role}}</span></div><span class="agent-status">{{.Status}}</span></div>{{end}}{{with missionProvider . "claude"}}<div class="agent-tile" data-active="{{.Active}}"><span class="agent-avatar claude" aria-hidden="true">✳</span><div><strong>{{.Name}}</strong><span class="agent-role">{{.Role}}</span></div><span class="agent-status">{{.Status}}</span></div>{{end}}</div>
+<div class="inspector-next">{{with nextStep .}}<p class="eyebrow">Next move</p><h3>{{.Title}}</h3><p>{{.Text}}</p>{{end}}</div>
+<div class="evidence-strip" aria-label="Recorded evidence">{{range taskEvidence .}}<div class="evidence-fact {{.Tone}}" title="{{.Detail}}"><small>{{.Label}}</small><strong>{{.Value}}</strong><span class="sr-only">{{.Detail}}</span></div>{{end}}</div>
+<div class="inspector-actions"><a class="button primary" href="{{(nextStep .).Href}}#task-content">{{(nextStep .).Action}} <span aria-hidden="true">↗</span></a><a class="inspector-detail-link" href="/tasks/{{.ID}}?tab=timeline">Explore the record →</a></div>
+{{end}}
+
+{{define "task-workbench"}}
+<header class="task-command-header"><a class="back-to-missions" href="/">← Mission control</a><div class="page-heading task-heading"><div><p class="eyebrow">{{.Detail.Repository.Name}} <span>/</span> {{short .Detail.Task.ID}}</p><h1>{{.Detail.Task.Title}}</h1></div><span class="badge large {{tone .Detail.Task.State}}">{{label .Detail.Task.State}}</span></div></header>
+{{if .Detail.Task.Simulated}}<div class="notice warning"><strong>Simulated demonstration</strong><span>Agent outputs are fixtures. The execution records shown here belong to this demonstration.</span></div>{{end}}
+<div class="task-signal-bar"><span><strong>{{label .Detail.Task.Implementer}}</strong> implements <span aria-hidden="true">↔</span> <strong>{{label .Detail.Task.Reviewer}}</strong> independently reviews</span><span class="connection-label" data-connection data-state="live" role="status"><span class="online-dot"></span><span data-connection-text>Connecting…</span></span></div>
+<div class="task-workbench">
+  <div class="journey-panel"><div class="canvas-toolbar"><div><span class="eyebrow">Mission trajectory</span><h2>Every step leaves evidence.</h2></div><span class="muted-text">Select a step to inspect</span></div><ol class="task-journey" aria-label="Workflow progress">{{range progress .Detail.Task}}<li class="{{.Status}}"><a class="journey-step {{.Status}}" href="{{taskStageLink $.Detail.Task .Key}}#task-content" {{if eq .Status "current"}}aria-current="step"{{end}}><span class="journey-node" aria-hidden="true">{{if eq .Status "complete"}}✓{{else}}{{printf "%02d" .Number}}{{end}}</span><span class="journey-copy"><span class="sr-only">{{.Status}}: </span><strong>{{.Label}}</strong><small>{{.Detail}}</small></span></a></li>{{end}}</ol><div class="evidence-strip task-evidence" aria-label="Recorded mission evidence">{{range taskEvidence .Detail.Task}}<div class="evidence-fact {{.Tone}}" title="{{.Detail}}"><small>{{.Label}}</small><strong>{{.Value}}</strong><span class="sr-only">{{.Detail}}</span></div>{{end}}</div></div>
+  <aside class="task-brief">{{with nextStep .Detail.Task}}<p class="eyebrow">Your next move</p><h2>{{.Title}}</h2><p>{{.Text}}</p><a class="button primary" href="{{.Href}}#task-content">{{.Action}} ↗</a>{{end}}</aside>
+</div>
+{{end}}
+
+{{define "command-palette"}}
+<dialog class="command-palette" id="command-palette" aria-labelledby="command-title"><div class="command-title-row"><div><p class="eyebrow">At your command</p><h2 id="command-title">Where next?</h2></div><button type="button" class="button small" id="close-command" aria-label="Close quick jump">Esc</button></div><label class="sr-only" for="command-search">Find a mission or workspace action</label><input id="command-search" class="command-search" type="search" placeholder="Search missions, decisions, settings…" autocomplete="off"><div class="command-results" id="command-results"><a class="command-result" href="/#new-task" data-command-search="new create add task mission"><span>Define a mission</span><span class="command-meta">New task ↗</span></a><a class="command-result" href="/" data-command-search="home mission control map queue"><span>Mission control</span><span class="command-meta">Workspace ↗</span></a><a class="command-result" href="/#decisions" data-command-search="decisions approval inbox"><span>Decisions waiting for you</span><span class="command-meta">Review ↗</span></a><a class="command-result" href="/settings#repositories" data-command-search="repositories register project"><span>Repositories</span><span class="command-meta">Configure ↗</span></a><a class="command-result" href="/settings" data-command-search="settings tools agents setup configuration"><span>Workspace settings</span><span class="command-meta">Configure ↗</span></a>{{range .Tasks}}<a class="command-result" href="/tasks/{{.ID}}" data-command-search="{{.Title}} {{label .State}} {{.ID}}"><span>{{.Title}}{{if .Simulated}}<small>Simulated demonstration</small>{{end}}</span><span class="command-meta">{{label .State}} ↗</span></a>{{end}}</div><p class="command-empty" id="command-empty" hidden>No matching missions or actions.</p><footer class="command-footer"><span><kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> open</span><span id="command-result-count" role="status"></span></footer></dialog>
+{{end}}
