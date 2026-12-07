@@ -57,7 +57,7 @@ func TestSecretRedactionAndEnvironment(t *testing.T) {
 }
 
 func TestClaudeInternalTempFilesStayInRunScratch(t *testing.T) {
-	if !SandboxAvailable() {
+	if runtime.GOOS != "darwin" || !SandboxAvailable() {
 		t.Skip("macOS Seatbelt required")
 	}
 	cwd, scratch, outside := t.TempDir(), t.TempDir(), t.TempDir()
@@ -82,7 +82,7 @@ func TestClaudeInternalTempFilesStayInRunScratch(t *testing.T) {
 }
 
 func TestProviderCannotReadCounterpartAuth(t *testing.T) {
-	if !SandboxAvailable() {
+	if runtime.GOOS != "darwin" || !SandboxAvailable() {
 		t.Skip("macOS Seatbelt required")
 	}
 	codexHome, claudeHome := t.TempDir(), t.TempDir()
@@ -162,7 +162,7 @@ func TestExternalSandboxProtocolAndProxyDenials(t *testing.T) {
 }
 
 func TestSeatbeltEnforcesFilesystemBoundary(t *testing.T) {
-	if !SandboxAvailable() {
+	if runtime.GOOS != "darwin" || !SandboxAvailable() {
 		t.Skip("macOS Seatbelt required")
 	}
 	cwd, scratch, outside := t.TempDir(), t.TempDir(), t.TempDir()
@@ -229,7 +229,7 @@ func TestSeatbeltEnforcesFilesystemBoundary(t *testing.T) {
 
 func TestExecuteCheckRunsArgvWithoutShellAndNoSecrets(t *testing.T) {
 	if !SandboxAvailable() {
-		t.Skip("macOS Seatbelt required")
+		t.Skip("OS sandbox required")
 	}
 	runner := New(Config{DataDir: t.TempDir()})
 	cwd := t.TempDir()
@@ -246,7 +246,7 @@ func TestExecuteCheckRunsArgvWithoutShellAndNoSecrets(t *testing.T) {
 }
 
 func TestSeatbeltBlocksNetworkBypass(t *testing.T) {
-	if !SandboxAvailable() {
+	if runtime.GOOS != "darwin" || !SandboxAvailable() {
 		t.Skip("macOS Seatbelt required")
 	}
 	proxy, err := startProviderProxy("codex")
@@ -291,7 +291,12 @@ func TestRealCLIsStartUnderSandbox(t *testing.T) {
 			t.Fatalf("%s probe: %v %#v", provider, err, cap)
 		}
 		cwd, scratch := t.TempDir(), t.TempDir()
-		command, args, _, err := sandboxCommand(p, []string{"--version"}, cwd, scratch, true, provider)
+		proxy, err := startSandboxProxy(provider)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(proxy.Close)
+		command, args, _, err := sandboxCommand(p, []string{"--version"}, cwd, scratch, true, provider, proxy.sandboxAddresses()...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -305,7 +310,7 @@ func TestRealCLIsStartUnderSandbox(t *testing.T) {
 
 func TestExecuteCheckGoFixture(t *testing.T) {
 	if !SandboxAvailable() {
-		t.Skip("macOS Seatbelt required")
+		t.Skip("OS sandbox required")
 	}
 	if os.Getenv("ENGINEERING_TEST_INSTALLED_CLIS") != "1" {
 		t.Skip("opt-in installed Go toolchain smoke check")

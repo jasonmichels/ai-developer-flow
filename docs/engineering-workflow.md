@@ -50,7 +50,7 @@ go build -o bin/engineer ./cmd/engineer
 
 Setup puts the Codex skills in `%USERPROFILE%\.agents\skills` and registers the server in `%USERPROFILE%\.codex\config.toml` on Windows. Codex launches the server through `wsl.exe` as the WSL user who ran setup. The Claude skills, server executable, and private review history stay in that Linux account. In the capability check, look for `supported: true`, `authenticated: true`, and `model_called: false`. Reopen Windows Codex and start a chat in the project you want to work on. To verify a live handoff, use `$ask-claude` with a short question.
 
-Requirements, planning, implementation, code review, and consultation all run from the Codex chat. Windows Codex performs the edits and checks with its normal permissions. Each independent Claude call reads a captured evidence bundle in WSL. The separate dashboard's live agent and check execution requires macOS.
+Requirements, planning, implementation, code review, and consultation all run from the Codex chat. Windows Codex performs the edits and checks with its normal permissions. Each independent Claude call reads a captured evidence bundle in WSL. To run a ticket through the dashboard instead, start `./bin/engineer serve -data .local` in WSL and open `http://127.0.0.1:8747` in Windows. The dashboard uses the WSL installation of both provider CLIs. It can discover the Linux Codex CLI bundled with Windows Codex. Check **Settings → Agent execution** or run `./bin/engineer doctor -data .local` before starting a mission.
 
 ### Claude sign-in and billing
 

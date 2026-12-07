@@ -49,7 +49,7 @@
 {{if eq $n.Provider "codex"}}
 {{if nativeURL $n.OpenURL}}<a class="button primary" href="{{nativeURL $n.OpenURL}}">Open saved chat in Codex ↗</a>{{end}}
 <span hidden id="native-current-prompt">{{$n.Prompt}}</span> <button type="button" class="button" data-copy="native-current-prompt">Copy latest context prompt</button>
-<p class="hint">Context is prepared for your next message; it may not appear as a visible chat turn yet. Paste the latest context prompt when continuing an already open chat. Uses your normal Codex profile. If desktop cannot find the chat, use the resume command below, then type <code>/app</code>. Start by asking Codex to read the shared context file.</p>
+<p class="hint">Ask Codex to read the shared context file when you open or resume the chat. If desktop cannot find the chat, run the resume command below from the account that started the dashboard. On Windows, use that account’s WSL terminal and distribution. Type <code>/app</code> in the resumed session to open it in desktop.</p>
 {{else}}<p>Start this saved session in Claude Code’s terminal. Your normal Claude configuration and permissions apply.</p><pre class="command-output" id="native-start">{{$n.StartCommand}}</pre><button type="button" class="button small" data-copy="native-start">Copy first-launch command</button>{{end}}
 <details class="native-command"><summary>{{if eq $n.Provider "codex"}}Terminal fallback{{else}}Resume after the first launch{{end}}</summary><pre class="command-output" id="native-resume">{{$n.ResumeCommand}}</pre><button type="button" class="button small" data-copy="native-resume">Copy resume command</button></details>
 {{end}}

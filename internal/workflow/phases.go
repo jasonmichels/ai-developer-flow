@@ -422,7 +422,7 @@ func (e *Engine) analyze(ctx context.Context, t *model.Task, role, provider, cwd
 		if err == nil {
 			return nil
 		}
-		if ctx.Err() != nil || errors.Is(err, store.ErrConflict) {
+		if ctx.Err() != nil || errors.Is(err, store.ErrConflict) || errors.Is(err, errAgentNotStarted) {
 			return err
 		}
 	}
@@ -458,7 +458,11 @@ func (e *Engine) invoke(ctx context.Context, t *model.Task, role, provider, cwd,
 		run.Error = Redact(runErr.Error())
 	}
 	t.Runs = append(t.Runs, run)
-	if err = e.persist(t, t.State, "runner", fmt.Sprintf("%s %s finished (exit %d); raw output retained", provider, role, result.ExitCode), nil, artifact); err != nil {
+	message := fmt.Sprintf("%s %s finished (exit %d); raw output retained", provider, role, result.ExitCode)
+	if errors.Is(runErr, errAgentNotStarted) {
+		message = fmt.Sprintf("%s %s could not start", provider, role)
+	}
+	if err = e.persist(t, t.State, "runner", message, nil, artifact); err != nil {
 		if errors.Is(err, store.ErrConflict) {
 			if latest, readErr := e.Store.Task(t.ID); readErr == nil {
 				latest.Runs = append(latest.Runs, run)

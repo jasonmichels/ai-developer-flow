@@ -27,9 +27,12 @@ import (
 func main() {
 	var err error
 	code := 0
-	if len(os.Args) > 1 && os.Args[1] == "sandbox-proxy-exec" {
+	switch {
+	case len(os.Args) > 1 && os.Args[1] == "sandbox-proxy-exec":
 		code, err = runner.RunSandboxProxyExec(os.Args[2:])
-	} else {
+	case len(os.Args) > 1 && os.Args[1] == "sandbox-check-exec":
+		code, err = runner.RunSandboxCheckExec(os.Args[2:])
+	default:
 		err = run()
 	}
 	if err != nil {

@@ -38,14 +38,14 @@ func TestRPCFixtureProcess(t *testing.T) {
 		os.Exit(24)
 	}
 	m := read()
-	if m["method"] != "thread/start" || m["params"].(map[string]any)["ephemeral"] != true {
+	if m["method"] != "thread/start" || m["params"].(map[string]any)["ephemeral"] != true || m["params"].(map[string]any)["cwd"] != "/fixture" {
 		os.Exit(25)
 	}
 	write(map[string]any{"id": 1, "result": map[string]any{"thread": map[string]string{"id": "thread_fixture"}}})
 	m = read()
 	p := m["params"].(map[string]any)
 	policy := p["sandboxPolicy"].(map[string]any)
-	if m["method"] != "turn/start" || p["approvalPolicy"] != "never" || policy["type"] != "externalSandbox" {
+	if m["method"] != "turn/start" || p["approvalPolicy"] != "never" || policy["type"] != "externalSandbox" || p["cwd"] != "/fixture" {
 		os.Exit(26)
 	}
 	text := p["input"].([]any)[0].(map[string]any)["text"].(string)
@@ -68,19 +68,19 @@ func TestRPCFixtureProcess(t *testing.T) {
 }
 
 func TestAppServerProtocolLifecycle(t *testing.T) {
-	r, err := runCodexAppServer(context.Background(), os.Args[0], []string{"-test.run=TestRPCFixtureProcess"}, t.TempDir(), Request{Prompt: "inspect", Timeout: 5 * time.Second, Schema: json.RawMessage(`{"type":"object"}`)}, []string{"ENGINEERING_RPC_FIXTURE=1"})
+	r, err := runCodexAppServer(context.Background(), os.Args[0], []string{"-test.run=TestRPCFixtureProcess"}, t.TempDir(), Request{CWD: "/fixture", Prompt: "inspect", Timeout: 5 * time.Second, Schema: json.RawMessage(`{"type":"object"}`)}, []string{"ENGINEERING_RPC_FIXTURE=1"})
 	if err != nil || r.Output != `{"marker":"fixture"}` || r.ExitCode != 0 {
 		t.Fatalf("protocol failed: %#v %v", r, err)
 	}
 }
 func TestAppServerRefusesInteractiveExceptions(t *testing.T) {
-	r, err := runCodexAppServer(context.Background(), os.Args[0], []string{"-test.run=TestRPCFixtureProcess"}, t.TempDir(), Request{Prompt: "approval", Timeout: 5 * time.Second}, []string{"ENGINEERING_RPC_FIXTURE=1"})
+	r, err := runCodexAppServer(context.Background(), os.Args[0], []string{"-test.run=TestRPCFixtureProcess"}, t.TempDir(), Request{CWD: "/fixture", Prompt: "approval", Timeout: 5 * time.Second}, []string{"ENGINEERING_RPC_FIXTURE=1"})
 	if err == nil || !strings.Contains(err.Error(), "interactive action") {
 		t.Fatalf("approval was not rejected: %#v %v", r, err)
 	}
 }
 func TestAppServerRejectsMalformedProtocol(t *testing.T) {
-	_, err := runCodexAppServer(context.Background(), os.Args[0], []string{"-test.run=TestRPCFixtureProcess"}, t.TempDir(), Request{Prompt: "malformed", Timeout: 5 * time.Second}, []string{"ENGINEERING_RPC_FIXTURE=1"})
+	_, err := runCodexAppServer(context.Background(), os.Args[0], []string{"-test.run=TestRPCFixtureProcess"}, t.TempDir(), Request{CWD: "/fixture", Prompt: "malformed", Timeout: 5 * time.Second}, []string{"ENGINEERING_RPC_FIXTURE=1"})
 	if err == nil || !strings.Contains(err.Error(), "malformed JSON") {
 		t.Fatalf("malformed output accepted: %v", err)
 	}

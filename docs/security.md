@@ -1,6 +1,6 @@
 # Security model
 
-The intended deployment is one engineer on a trusted local machine. The Codex workflow supports macOS and Windows with WSL2. The dashboard's automated agents and checks require macOS. Models, tickets, comments, repository files, and CLI output are untrusted inputs. The application and authenticated human controls define authority.
+The intended deployment is one engineer on a trusted local machine. The Codex workflow and dashboard support macOS and Windows with WSL2. Models, tickets, comments, repository files, and CLI output are untrusted inputs. The application and authenticated human controls define authority.
 
 ## Browser and local state
 
@@ -27,11 +27,11 @@ Automated provider execution uses argument arrays, explicit working directories,
 
 On macOS, `/usr/bin/sandbox-exec` applies a Seatbelt profile to the CLI process and its descendants. Read-only roles can read the selected snapshot and necessary system/tool resources, and write only scratch state. Implementation/check roles additionally write their per-run staging copy. No provider or child gets a write grant for the published task worktree. Git metadata and agent/runtime configuration are excluded from allowed writes. Source copies omit Git/agent configuration, sensitive paths, and ignored files and reject unsafe filesystem entries; read-only file permissions are additional protection, not the sole enforcement mechanism.
 
-On WSL2, Bubblewrap mounts the evidence read-only alongside the native Claude executable and its required runtime files. Each call gets private temporary storage, separate process and network namespaces, and a loopback relay to the host's provider proxy through one Unix socket. A seccomp filter restricts socket families. Windows drive mounts, WSL interop files, and the user's home and credential store are outside the reviewer's filesystem. For a subscription login, the host reads the default Claude credential file and passes its access token in memory to the reviewer. The refresh token stays on the host. Native Codex edits and checks use the Codex client's own permissions.
+On WSL2, Bubblewrap mounts the selected workspace read-only for reviews and writable for implementation or repairs in a disposable stage. Provider processes receive private temporary storage, separate process and network namespaces, and a loopback relay to the host's provider proxy through one Unix socket. Verification commands run in a separate staging copy with the selected toolchain and no provider proxy or credentials. A seccomp filter restricts socket families. Windows drive mounts, WSL interop files, and the rest of the user's home stay outside the sandbox. Codex gets its own login file within a private profile. For a subscription login, the host reads the default Claude credential file and passes its access token in memory to the reviewer. The refresh token stays on the host. Native Codex edits and checks use the Codex client's own permissions.
 
 The host captures a bounded regular-file change set from a successful implementation stage, checks the candidate and original-worktree manifests, and publishes through `os.Root`-scoped operations under the task writer lock. The captured bytes are independent of later stage writes. Checks publish nothing: modifications to existing staged source are failures and generated output is discarded. Publication is not a filesystem transaction; inspect the task worktree after an interruption or I/O error.
 
-Provider CLI controls disable unrelated hooks, configuration, and connectors and limit review tools. Automated Codex on macOS uses its probed app-server `externalSandbox` protocol under the outer Seatbelt policy. Interactive host approval requests stop execution for a decision.
+Provider CLI controls disable unrelated hooks, configuration, and connectors and limit review tools. Automated Codex uses its probed app-server `externalSandbox` protocol under the operating system's isolation policy. Interactive host approval requests stop execution for a decision.
 
 Credential environment variables and file read exceptions are separated by the selected provider. The provider process still needs its own authentication material, and its shell tools share the same process permissions. Native OS authentication-service exceptions remain; this is not a complete credential-isolation boundary.
 

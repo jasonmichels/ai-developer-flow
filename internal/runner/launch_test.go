@@ -139,7 +139,7 @@ func TestProcessLaunchAccounting(t *testing.T) {
 
 func TestAppServerLaunchAccounting(t *testing.T) {
 	calls := 0
-	req := Request{Prompt: "inspect", Timeout: 5 * time.Second, OnStarted: func() error { calls++; return nil }}
+	req := Request{CWD: "/fixture", Prompt: "inspect", Timeout: 5 * time.Second, OnStarted: func() error { calls++; return nil }}
 	result, err := runCodexAppServer(context.Background(), os.Args[0], []string{"-test.run=TestRPCFixtureProcess"}, t.TempDir(), req, []string{"ENGINEERING_RPC_FIXTURE=1"})
 	if err != nil || result.LaunchState != LaunchStarted || !result.Completed || calls != 1 {
 		t.Fatalf("app-server launch missing: %+v callbacks=%d err=%v", result, calls, err)

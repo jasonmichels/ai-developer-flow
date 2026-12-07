@@ -57,7 +57,7 @@ Open **Results & evidence** to see which order amounts the test covered and insp
 
 ![The results page shows the shipping threshold test passed for orders of $0, $99, $100, and $101 and lists the changed file.](docs/screenshots/dashboard-results.png)
 
-Prerequisites: Git, Go 1.26 or a Go installation with automatic toolchain download enabled, and macOS for live sandboxed agent/check execution. The pinned SQLite dependency requires Go 1.26. The dashboard and deterministic fixture tests do not require model credentials.
+Prerequisites: Git, Go 1.26 or a Go installation with automatic toolchain download enabled, and either macOS or WSL2 with Bubblewrap and user namespaces enabled for live execution. Use signed-in native Codex and Claude CLIs in the same environment as the server. The pinned SQLite dependency requires Go 1.26. The dashboard and deterministic fixture tests do not require model credentials.
 
 ```sh
 go build -o bin/engineer ./cmd/engineer
@@ -125,7 +125,7 @@ It makes a real provider request, stops at scope approval or clarification, and 
 
 ## Scope and current limits
 
-- Windows with WSL2 supports all stages in the Codex conversation. Codex performs native edits and checks. Bubblewrap isolates the independent Claude reviews. The dashboard's automated agent and check execution requires macOS Seatbelt.
+- Windows with WSL2 supports all stages in the Codex conversation. Codex performs native edits and checks. Bubblewrap isolates the independent Claude reviews. When you use the dashboard, Bubblewrap isolates its Codex and Claude runs and its offline verification commands. On macOS the dashboard uses Seatbelt.
 - Automated implementation and review fixes use host-published staging copies. Native work uses your coding tool's normal permissions in the task worktree. Stop native turns before returning control; the app cannot lock out independently opened editors. Checks use separate copies and never publish their changes.
 - Native steering chats receive labeled task context. Automated reviewer conversations stay independent; native messages are not continuously mirrored into the dashboard. Read the refreshed context file when returning to an already open chat.
 - One workflow phase runs at a time. Each implementation has its own branch and worktree; parallel task execution is not enabled.

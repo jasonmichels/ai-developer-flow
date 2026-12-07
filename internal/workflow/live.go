@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,8 @@ import (
 )
 
 type liveAgent struct{ dataDir string }
+
+var errAgentNotStarted = errors.New("agent did not start")
 
 func (a liveAgent) Run(ctx context.Context, q AgentRequest) (AgentResult, error) {
 	r := runner.New(runner.Config{CodexPath: q.Settings.CodexPath, ClaudePath: q.Settings.ClaudePath, DataDir: a.dataDir})
@@ -30,6 +33,9 @@ func (a liveAgent) Run(ctx context.Context, q AgentRequest) (AgentResult, error)
 		cwd = stage.Path
 	}
 	v, err := r.Run(ctx, runner.Request{Provider: q.Provider, Role: q.Role, CWD: cwd, Prompt: q.Prompt, Timeout: time.Duration(q.Settings.TimeoutSeconds) * time.Second, OutputLimit: q.Settings.MaxOutputBytes})
+	if err != nil && v.LaunchState == runner.LaunchNotStarted {
+		err = fmt.Errorf("%w: %w", errAgentNotStarted, err)
+	}
 	if err == nil && stage != nil {
 		if q.Role == "implementer" {
 			var summary struct {
