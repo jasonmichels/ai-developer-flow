@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -122,6 +123,53 @@ func TestInstallSkillsAndMCPPreservesUserConfig(t *testing.T) {
 	again, err := Install(options)
 	if err != nil || len(again.Changed) != 0 || !bytes.Equal(config, read(t, configPath)) {
 		t.Fatalf("setup was not idempotent: %+v %v", again, err)
+	}
+}
+
+func TestWindowsCodexUsesWSLServerAndPreservesBothProfiles(t *testing.T) {
+	options := fixture(t)
+	options.WindowsHome = t.TempDir()
+	options.WSLDistribution, options.WSLUser = "Ubuntu-24.04", "reviewer"
+	config := filepath.Join(options.WindowsHome, ".codex", "config.toml")
+	original := []byte("# desktop\r\nmodel = \"existing\"\r\n")
+	put(t, config, original)
+	result, err := Install(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.CodexConfig != config || !bytes.HasPrefix(read(t, config), original) {
+		t.Fatal("existing Windows configuration was not preserved")
+	}
+	var parsed struct {
+		Servers map[string]struct {
+			Command string
+			Args    []string
+		} `toml:"mcp_servers"`
+	}
+	if err := toml.Unmarshal(read(t, config), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	server := parsed.Servers[ServerName]
+	want := []string{"--distribution", "Ubuntu-24.04", "--user", "reviewer", "--cd", "/", "--exec", result.Executable, "mcp", "--data", result.DataDir, "--claude", options.ClaudePath}
+	if server.Command != "wsl.exe" || !slices.Equal(server.Args, want) {
+		t.Fatalf("incorrect WSL launch: %+v", server)
+	}
+	for _, skill := range []string{"requirements-review", "engineering-requirements", "plan-review", "engineering-plan", "code-review", "engineering-implementation", "ask-claude", "engineering-workflow"} {
+		if _, err := os.Stat(filepath.Join(options.WindowsHome, ".agents", "skills", skill, "SKILL.md")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(options.Home, ".claude", "skills", "code-review", "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	native := options
+	native.WindowsHome = ""
+	if _, err := Install(native); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Install(options)
+	if err != nil || len(again.Changed) != 0 {
+		t.Fatalf("desktop reinstall changed files: %v, %v", again.Changed, err)
 	}
 }
 
@@ -388,6 +436,40 @@ func TestInstallPreservesUnrelatedConfigEditsOnUpgrade(t *testing.T) {
 	put(t, result.CodexConfig, []byte(strings.Replace(after, "startup_timeout_sec = 20", "startup_timeout_sec = 30", 1)))
 	if _, err = Install(options); err == nil {
 		t.Fatal("customized managed MCP block was overwritten")
+	}
+}
+
+func TestWindowsConfigUpgradePreservesCRLF(t *testing.T) {
+	options := fixture(t)
+	options.WindowsHome = t.TempDir()
+	options.WSLDistribution, options.WSLUser = "Ubuntu", "reviewer"
+	result, err := Install(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A Windows editor saves the managed block and unrelated settings with CRLF.
+	prefix := "# desktop preferences\r\nmodel = 'existing'\r\n\r\n"
+	suffix := "\r\n[mcp_servers.other]\r\ncommand = 'other-tool'\r\n"
+	current := prefix + strings.ReplaceAll(string(read(t, result.CodexConfig)), "\n", "\r\n") + suffix
+	put(t, result.CodexConfig, []byte(current))
+	again, err := Install(options)
+	if err != nil || len(again.Changed) != 0 {
+		t.Fatalf("CRLF-only edit caused a conflict or rewrite: %v, %v", again.Changed, err)
+	}
+
+	oldPath := options.ClaudePath
+	options.ClaudePath = "/upgraded/claude"
+	if _, err := Install(options); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(current, oldPath, options.ClaudePath, 1)
+	if string(read(t, result.CodexConfig)) != want {
+		t.Fatal("upgrade changed existing formatting or unrelated settings")
+	}
+	custom := strings.Replace(want, "startup_timeout_sec = 20", "startup_timeout_sec = 30", 1)
+	put(t, result.CodexConfig, []byte(custom))
+	if _, err := Install(options); err == nil || string(read(t, result.CodexConfig)) != custom {
+		t.Fatal("setup failed to protect a customized CRLF block")
 	}
 }
 

@@ -9,7 +9,9 @@ import (
 	"flag"
 	"io"
 	"os"
+	"os/user"
 	"path/filepath"
+	"runtime"
 
 	"developeragent/internal/consultation"
 	"developeragent/internal/implementation"
@@ -26,13 +28,14 @@ import (
 func runSetup(args []string, stdout, stderr io.Writer) error {
 	f := flag.NewFlagSet("setup", flag.ContinueOnError)
 	f.SetOutput(stderr)
-	user := f.Bool("user", false, "Install the native engineering workflow skills and local MCP integration for this user")
+	userInstall := f.Bool("user", false, "Install the native engineering workflow skills and local MCP integration for this user")
 	claude := f.String("claude", "", "Claude Code executable; auto-detected by default")
+	windowsHome := f.String("windows-home", "", "From WSL, install the Codex skills and server registration into this mounted Windows profile (e.g. /mnt/c/Users/Jane)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
-	if !*user || f.NArg() != 0 {
-		return errors.New("usage: engineer setup --user [--claude /absolute/path/to/claude]")
+	if !*userInstall || f.NArg() != 0 {
+		return errors.New("usage: engineer setup --user [--claude /absolute/path/to/claude] [--windows-home /mnt/c/Users/NAME]")
 	}
 	executable, err := os.Executable()
 	if err != nil {
@@ -42,7 +45,19 @@ func runSetup(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	result, err := setup.Install(setup.Options{Executable: executable, ClaudePath: claudePath})
+	options := setup.Options{Executable: executable, ClaudePath: claudePath, WindowsHome: *windowsHome}
+	if *windowsHome != "" {
+		options.WSLDistribution = os.Getenv("WSL_DISTRO_NAME")
+		if runtime.GOOS != "linux" || options.WSLDistribution == "" {
+			return errors.New("--windows-home must be run inside the WSL distribution containing Claude")
+		}
+		account, err := user.Current()
+		if err != nil {
+			return err
+		}
+		options.WSLUser = account.Username
+	}
+	result, err := setup.Install(options)
 	if err != nil {
 		return err
 	}
