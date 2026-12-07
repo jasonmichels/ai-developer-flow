@@ -4,15 +4,7 @@ A local engineering companion that works inside your current Codex conversation.
 
 ## Start inside Codex
 
-On a new Mac, install Git, Go 1.26 or newer, the Codex desktop app, and Claude Code. Sign in to Codex and run `claude auth login --claudeai` to use your Claude subscription. Make sure your GitHub account has access to this private repository. The [setup guide](docs/engineering-workflow.md#install-on-a-new-mac) covers authentication, updates, and common setup failures.
-
-```sh
-git clone https://github.com/jasonmichels/ai-developer-flow.git
-cd ai-developer-flow
-go build -o bin/engineer ./cmd/engineer
-./bin/engineer setup --user
-~/.local/share/developeragent/bin/engineer mcp --check
-```
+The Codex workflow supports macOS and Windows with WSL2. Both use Git, Go 1.26 or newer, Codex desktop, and a signed-in Claude Code CLI. On Windows, install the Linux CLI in the WSL distribution that will hold your review history. Follow the [Windows and Ubuntu WSL2 setup](docs/engineering-workflow.md#install-on-windows-with-ubuntu-wsl2) or the [macOS setup](docs/engineering-workflow.md#install-on-a-new-mac).
 
 Setup registers the local MCP server and installs the workflow skills for your user. The capability check verifies local Claude Code compatibility and sign-in without making a model call. Restart Codex, open the project you want to work on, and start a chat with this prompt.
 
@@ -23,7 +15,7 @@ run the required checks, and return the code-review handoff.
 <ticket text and context>
 ```
 
-Ask to stop after requirements or planning to choose a shorter workflow. On the same Mac, ask `$engineering-workflow` to find and resume a saved task. A fresh installation on another Mac starts with an empty task history. Use `$ask-claude` for a focused question with standalone context or about a saved task or current edits. See the [connected workflow guide](docs/engineering-workflow.md).
+Ask to stop after requirements or planning to choose a shorter workflow. On the same installation, ask `$engineering-workflow` to find and resume a saved task. Use `$ask-claude` for a focused question with standalone context or about a saved task or current edits. See the [connected workflow guide](docs/engineering-workflow.md).
 
 The individual stage skills are still available. Use the requirements skill to begin with review only.
 
@@ -133,7 +125,7 @@ It makes a real provider request, stops at scope approval or clarification, and 
 
 ## Scope and current limits
 
-- Live agent and check isolation currently uses macOS Seatbelt. Other operating systems fail closed for production execution; there is no unsandboxed fallback.
+- Windows with WSL2 supports all stages in the Codex conversation. Codex performs native edits and checks. Bubblewrap isolates the independent Claude reviews. The dashboard's automated agent and check execution requires macOS Seatbelt.
 - Automated implementation and review fixes use host-published staging copies. Native work uses your coding tool's normal permissions in the task worktree. Stop native turns before returning control; the app cannot lock out independently opened editors. Checks use separate copies and never publish their changes.
 - Native steering chats receive labeled task context. Automated reviewer conversations stay independent; native messages are not continuously mirrored into the dashboard. Read the refreshed context file when returning to an already open chat.
 - One workflow phase runs at a time. Each implementation has its own branch and worktree; parallel task execution is not enabled.

@@ -6,13 +6,7 @@ Use the [connected workflow](engineering-workflow.md) to give that instruction u
 
 ## Start
 
-Build and install the current command through the existing installation:
-
-```sh
-go build -o bin/engineer ./cmd/engineer
-./bin/engineer setup --user
-~/.local/share/developeragent/bin/engineer mcp --check
-```
+Use the same installation as planning. Follow the [Windows and Ubuntu WSL2 setup](engineering-workflow.md#install-on-windows-with-ubuntu-wsl2) or the [macOS setup](engineering-workflow.md#install-on-a-new-mac).
 
 Setup adds `engineering-implementation` for Codex and identical `code-review` rubrics for Codex and local Claude Code. It preserves the existing server name, requirements/planning tools and records, unrelated configuration and customized skills. Conflicting unowned or modified installation files stop setup before writes. Reopen the conversation or app if newly installed tools are not visible. The capability check reports the captured rubric hashes and makes no model call; authentication status does not prove a live request will succeed.
 

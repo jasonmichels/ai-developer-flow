@@ -10,7 +10,7 @@ Use Ctrl-C or a normal termination signal to stop the server. It cancels the wor
 
 ## Native conversation workflow
 
-Use the [requirements](requirements-workflow.md), [planning](plan-workflow.md) and [implementation](implementation-workflow.md) guides for the additive MCP workflow. Rebuild and run `engineer setup --user` to install the new code-review and implementation skills; customized or unowned conflicts are reported before installation writes. `engineer mcp --check` probes local capabilities and reports all three rubric hashes without a model request.
+Use the [requirements](requirements-workflow.md), [planning](plan-workflow.md) and [implementation](implementation-workflow.md) guides for the Codex MCP workflow. Rebuild and repeat the [setup command for your platform](engineering-workflow.md). When updating Windows Codex from WSL, keep the same `--windows-home` path. `engineer mcp --check` probes local capabilities and reports the rubric hashes without a model request.
 
 For an implementation stop, use `impl_cancel` and stop known native sessions through their own controls. Retain the candidate and record native cancellation separately from managed Claude cancellation. After restart, inspect retained source and uncertain operations; do not replay a possibly completed edit or check. Explicit continuation uses remaining allowance, and further attempts/cycles require a finite actual user grant. Native evidence is agent-reported, and changed source can invalidate prior checks or reviews. Never reset, stash or clean existing edits to remove a blocker.
 

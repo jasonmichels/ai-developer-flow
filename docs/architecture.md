@@ -36,7 +36,7 @@ flowchart LR
 | `internal/model` | Task, artifact, approval, requirement, review, plan, check, and settings structures. |
 | `internal/store` | SQLite schema, JSON documents, optimistic task revisions, transactional event/decision/artifact writes, and external-operation claims. |
 | `internal/workflow` | State transitions, exact-hash approvals, provider prompts/output validation, bounded review/rework, final evidence checks, cancellation, and restart recovery. |
-| `internal/runner` | Runtime CLI capability probes, argv construction, bounded stdout/stderr, timeout/cancel handling, redaction, and macOS process isolation. |
+| `internal/runner` | Runtime CLI capability probes, argv construction, bounded stdout/stderr, timeout/cancel handling, redaction, and process isolation using macOS Seatbelt or Bubblewrap for read-only Claude reviews in WSL2. |
 | `internal/nativebridge` | Saved native steering conversations, Codex metadata-only app-server preparation, and safely quoted native CLI commands. Separate from isolated automated runs. |
 | `internal/workspace` | Clean-state/base checks, task branches/worktrees, locks, read-only snapshots, per-run staging copies, rooted host publication, diff capture, and path safeguards. |
 | `internal/tickets` | Same-origin GitLab issue/MR ingestion, paginated discussion snapshots, versioning, and single-attempt comment writes. |

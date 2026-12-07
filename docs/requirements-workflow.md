@@ -4,14 +4,11 @@ The requirements workflow runs in your current Codex conversation. It uses your 
 
 ## Install for your user account
 
-Build the Go command, then run:
+Follow the [Windows and Ubuntu WSL2 setup](engineering-workflow.md#install-on-windows-with-ubuntu-wsl2) or the [macOS setup](engineering-workflow.md#install-on-a-new-mac).
 
-    go build -o bin/engineer ./cmd/engineer
-    ./bin/engineer setup --user
+Setup installs the server executable at `~/.local/share/developeragent/bin/engineer` in the macOS or WSL account. It installs the shared review skills for Codex and Claude Code, the Codex coordinators, and the `developeragent_requirements` MCP registration for requirements, planning, implementation, and consultation.
 
-Setup installs the executable at ~/.local/share/developeragent/bin/engineer, copies the complete canonical requirements-review skill into the personal skill locations for Codex and Claude Code, installs the Codex coordinator, and adds the developeragent_requirements MCP server to your Codex configuration. It respects CODEX_HOME for the configuration file. The same setup installs the [connected workflow and Claude consultation](engineering-workflow.md), [planning](plan-workflow.md), and [implementation](implementation-workflow.md) skills and tools. It does not need GitLab or an OpenAI API key.
-
-The installations are:
+In the table, `~` is the respective application's home. Windows Codex uses its Windows profile. Claude Code and private review records use the WSL account.
 
 | Purpose | Location |
 |---|---|
@@ -66,4 +63,4 @@ Run the installed executable’s capability check:
 
 The check reports the installed CLI capability and shared skill identity without performing a model review. A successful local capability check does not prove network or model availability; the live smoke review verifies those separately.
 
-On macOS, the host reads only the default Claude Code Keychain item and relays its OAuth access token to the sandboxed process in memory. It does not give the reviewer access to the login Keychain database, forward the refresh token, or write credentials. Existing explicit `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` authentication takes precedence. If the saved OAuth token has expired, open Claude Code to refresh it or sign in normally, then explicitly retry the review. Custom `CLAUDE_CONFIG_DIR` profiles require explicit native authentication through one of those environment variables; the integration does not guess their Keychain namespaces. Claude documents the token and temporary-directory overrides in its [environment-variable reference](https://code.claude.com/docs/en/env-vars).
+For a subscription login, the host reads the default Claude Code Keychain item on macOS or the WSL account’s `~/.claude/.credentials.json` on Linux. It passes only the OAuth access token to the reviewer in memory. The credential store and refresh token stay on the host. Explicit `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` authentication takes precedence and is required for a custom `CLAUDE_CONFIG_DIR`. If the saved access token has expired, open Claude Code to refresh it or sign in again, then retry the review. [Claude Code environment variables](https://code.claude.com/docs/en/env-vars)

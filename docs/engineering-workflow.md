@@ -28,6 +28,30 @@ Start a ticket, pause at the agreed plan, or resume saved work in a fresh Codex 
 
 The installer copies the binary and skills and registers `developeragent_requirements` in your Codex configuration. `mcp --check` should report Claude as supported and authenticated, with `model_called: false`. This verifies local availability and sign-in. A live review also depends on provider availability and account usage limits. Quit and reopen Codex after setup, then open the project that will use the workflow. The project can be a different checkout from the one you built the companion in.
 
+## Install on Windows with Ubuntu WSL2
+
+Sign in to Codex desktop on Windows. In your Ubuntu WSL2 terminal, install Git, Go 1.26 or newer for Linux, and the native Linux Claude Code executable. Use the same WSL user and distribution for setup and Claude sign-in. The read-only reviewer requires Bubblewrap with user namespaces enabled. [Go downloads](https://go.dev/dl/) · [Claude Code setup](https://code.claude.com/docs/en/setup)
+
+```sh
+sudo apt update
+sudo apt install bubblewrap ripgrep
+go version
+claude --version
+claude auth status
+```
+
+If Claude needs a subscription login, run `claude auth login --claudeai` in that terminal. From this repository's checkout in WSL, build the server and install it. Replace `/mnt/c/Users/NAME` with the mounted path to the Windows profile that runs Codex.
+
+```sh
+go build -o bin/engineer ./cmd/engineer
+./bin/engineer setup --user --windows-home "/mnt/c/Users/NAME"
+~/.local/share/developeragent/bin/engineer mcp --check
+```
+
+Setup puts the Codex skills in `%USERPROFILE%\.agents\skills` and registers the server in `%USERPROFILE%\.codex\config.toml` on Windows. Codex launches the server through `wsl.exe` as the WSL user who ran setup. The Claude skills, server executable, and private review history stay in that Linux account. In the capability check, look for `supported: true`, `authenticated: true`, and `model_called: false`. Reopen Windows Codex and start a chat in the project you want to work on. To verify a live handoff, use `$ask-claude` with a short question.
+
+Requirements, planning, implementation, code review, and consultation all run from the Codex chat. Windows Codex performs the edits and checks with its normal permissions. Each independent Claude call reads a captured evidence bundle in WSL. The separate dashboard's live agent and check execution requires macOS.
+
 ### Claude sign-in and billing
 
 With your Claude subscription login, local `claude -p` reviews use your plan's included usage. Paid usage credits can incur charges beyond that included usage when enabled on your account. Keep `ANTHROPIC_API_KEY` unset in the environment of the Codex MCP server to use your subscription login. For intentional API billing, supply `ANTHROPIC_API_KEY` to the MCP server's environment through your secret manager. Claude Code gives the key priority and charges the linked Console account. [Subscription usage for `claude -p`](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) · [API key precedence](https://support.claude.com/en/articles/12304248-manage-api-key-environment-variables-in-claude-code) · [Paid usage credits](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans)
@@ -36,15 +60,15 @@ The workflow leaves model selection to Claude Code. The default can vary with yo
 
 ### Upgrade and troubleshoot
 
-For an existing installation, run `git pull --ff-only` in your companion checkout and repeat the build, `setup --user`, and `mcp --check` commands. The managed upgrade keeps saved task records and unrelated configuration. Restart Codex to load the upgraded MCP process.
+For an existing installation, update your companion checkout and repeat your platform's build, setup, and capability check above. On WSL, run setup from the same Linux account and pass the same `--windows-home` path on every update. The managed upgrade keeps saved task records and unrelated configuration. Restart Codex to load the upgraded MCP process.
 
 | Symptom | What to check |
 | --- | --- |
 | GitHub says the repository was not found | Verify that Git is authenticated as an account with access to the private repository. |
 | Setup cannot find Claude Code | Put `claude` on your terminal's `PATH` or use `./bin/engineer setup --user --claude /absolute/path/to/claude`. Pass the same `--claude` path to `mcp --check`. |
-| Capability check says Claude is unsupported | Confirm that you're on macOS and update Claude Code. The check reports missing CLI capabilities. |
+| Capability check says Claude is unsupported | Check the reported CLI capabilities. On WSL2, use the native Linux Claude executable and check that `/usr/bin/bwrap` is installed and the kernel permits unprivileged user namespaces. |
 | Claude authentication failed or expired | Open Claude Code to refresh the session or sign in again. Run `mcp --check` from your normal terminal, then ask Codex to retry the saved review. |
-| Skills or MCP tools are missing in Codex | Restart Codex and open a new chat in the target project. If you use a custom `CODEX_HOME`, verify that setup wrote its `config.toml`. |
+| Skills or MCP tools are missing in Codex | Restart Codex and open a new chat in the target project. On Windows, verify that `--windows-home` selected the active Windows profile and check its `.codex/config.toml`. On macOS, check the active `CODEX_HOME`. |
 | Setup reports a configuration or skill conflict | Inspect the named file and back up your customizations before reconciling the conflict. Setup stops before overwriting conflicting files. |
 
 ## Start and steer a ticket
@@ -77,7 +101,7 @@ Discovery groups requirements, plan, and implementation records for each task. I
 
 After selection, Codex inspects the current record and checks source freshness, plan agreement, and ownership before advancing. It can recover your actual saved implementation instruction for the same requirements input and target. A resume clears a pause and uses the existing stage and its remaining allowance. For uncertain native work, inspect the actual workspace and record the outcome before another operation. A revised requirements input or changed target requires applicable authorization and renewed agreement under the stage rules.
 
-The default task store is `~/.local/share/developeragent/requirements`. It holds local records and evidence tied to the original workspace. GitHub carries the code and project docs, while each Mac keeps its own task store. To resume an existing task, use the installation that recorded it. To work on the second Mac, clone the target project there and start a workflow with the ticket and current context. Keep task stores and original review artifacts private.
+The default task store is `~/.local/share/developeragent/requirements` in the macOS or WSL account running the server. It holds private records and evidence tied to the original workspace. Resume a task on the installation that recorded it. A fresh installation starts with an empty history.
 
 ## Ask Claude a question
 

@@ -4,13 +4,7 @@ The native planning workflow turns reconciled requirements into a versioned impl
 
 ## Start
 
-Build and install the current command using the same installation as requirements review:
-
-```sh
-go build -o bin/engineer ./cmd/engineer
-./bin/engineer setup --user
-~/.local/share/developeragent/bin/engineer mcp --check
-```
+Use the same installation as requirements review. Follow the [Windows and Ubuntu WSL2 setup](engineering-workflow.md#install-on-windows-with-ubuntu-wsl2) or the [macOS setup](engineering-workflow.md#install-on-a-new-mac).
 
 Setup adds the shared `plan-review` skill for Codex and local Claude Code and the `engineering-plan` coordinator for Codex. It keeps the existing MCP server name, requirements tools, saved records and unrelated configuration. Managed upgrades refuse customized or unowned conflicts before writing. Reopen the Codex conversation or app if newly installed tools are not visible. The capability check reports the requirements, plan and code-review skill hashes and makes no model call; it does not prove a live provider request will succeed.
 
