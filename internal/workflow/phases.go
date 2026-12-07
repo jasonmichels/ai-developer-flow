@@ -15,6 +15,13 @@ import (
 	"developeragent/skills"
 )
 
+func ticketWithContext(description, userContext string) string {
+	if userContext == "" {
+		return description
+	}
+	return description + "\n\nHuman-provided task context and clarifications:\n" + userContext
+}
+
 func (e *Engine) step(ctx context.Context, t *model.Task) error {
 	r, err := e.Store.Repository(t.RepositoryID)
 	if err != nil {
@@ -35,10 +42,7 @@ func (e *Engine) step(ctx context.Context, t *model.Task) error {
 			if er != nil {
 				return er
 			}
-			description := Redact(ticket.Description)
-			if t.UserContext != "" {
-				description += "\n\nHuman-provided task context and clarifications:\n" + t.UserContext
-			}
+			description := ticketWithContext(Redact(ticket.Description), t.UserContext)
 			if t.SourceVersion != "" && t.SourceVersion != ticket.Version {
 				invalidate(t)
 			}
@@ -487,7 +491,7 @@ func (e *Engine) invoke(ctx context.Context, t *model.Task, role, provider, cwd,
 }
 
 func requirementsContract() string {
-	return `Return only a JSON object with fields: gate (READY TO PLAN|PARTIALLY READY|HOLD), outcome (string), items (array of {id,text,source,evidence (Verified|Stated|Inferred|Unknown),classification (READY|CLARIFY|CHALLENGE|BLOCKED),impact (High|Medium|Low),reason,acceptance (string array)}), simplifications (string array), questions (copy-ready GitLab comment string), markdown (complete original human-readable skill report). Source references and acceptance criteria must not be invented; label proposed criteria. Every explicit requirement must be represented. Analysis does not authorize implementation.`
+	return `Return only a JSON object with fields: gate (READY TO PLAN|PARTIALLY READY|HOLD), outcome (string), items (array of {id,text,source,evidence (Verified|Stated|Inferred|Unknown),classification (READY|CLARIFY|CHALLENGE|BLOCKED),impact (High|Medium|Low),reason,acceptance (string array)}), simplifications (string array), questions (copy-ready GitLab comment string), blocking_questions (array of short, self-contained plain-text questions the user needs to answer to resolve a HOLD, one per input box, excluding optional suggestions), markdown (complete original human-readable skill report). Source references and acceptance criteria must not be invented; label proposed criteria. Every explicit requirement must be represented. Analysis does not authorize implementation.`
 }
 func planContract() string {
 	return `Return only JSON with summary, markdown (complete plan), files (relative affected file paths or directories), risks (string array), open_decisions (string array), acceptance (array of {requirement_id,check_names (names from configured_checks),method}), scope_hash (exact required_scope_hash). Use only configured human-selected checks; if they cannot verify a requirement, state an open decision. Every approved requirement must be mapped. Read-only: do not implement.`

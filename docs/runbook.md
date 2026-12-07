@@ -23,7 +23,7 @@ Private native records live in the existing requirements data directory with `pl
 | State | Operator action |
 | --- | --- |
 | Draft | Inspect pasted/source context and start analysis. |
-| Awaiting clarification | Answer the stated question, replace the complete specification, and rerun requirements review. |
+| Awaiting clarification | Open **Requirements**, answer the questions in place, and choose **Save answers and review again**. The dashboard adds the answers to the ticket context and starts a new read-only review. |
 | Awaiting scope approval | Inspect the matrix; record include/defer/exclude for every requirement and rationale where needed. |
 | Awaiting plan approval | Review affected files, risks, and requirement-to-check mapping; approve this exact version or request changes. |
 | Blocked after restart | Inspect retained worktree, latest run output, and current base before an explicit retry. |

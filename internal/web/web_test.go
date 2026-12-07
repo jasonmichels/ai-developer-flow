@@ -76,7 +76,7 @@ type browser struct {
 	csrf    string
 }
 
-func newBrowser(t *testing.T, f *fakeService) *browser {
+func newBrowser(t *testing.T, f Service) *browser {
 	t.Helper()
 	h, err := New(f, testToken)
 	if err != nil {

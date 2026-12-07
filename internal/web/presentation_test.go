@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -150,9 +151,47 @@ func TestPresentationNamesAndTaskFilters(t *testing.T) {
 			t.Errorf("bucket %s = %s, want %s", state, got, want)
 		}
 	}
-	step := nextStep(model.Task{ID: "task-1", State: model.Clarification})
-	if step.Href != "/tasks/task-1?tab=requirements" || step.Action != "Resolve questions" {
+	step := nextStep(model.Task{ID: "task-1", State: model.Clarification, RequirementsHash: "review", Requirements: &model.Requirements{Gate: "HOLD"}})
+	if step.Href != "/tasks/task-1?tab=requirements#answer-questions" || step.Action != "Answer questions" {
 		t.Fatal("clarification must link directly to its requirements view")
+	}
+}
+
+func TestClarificationFieldsBelongToDisplayedReview(t *testing.T) {
+	f := fixture()
+	f.detail.Task.Revision = 3
+	f.detail.Task.State = model.Clarification
+	f.detail.Task.Requirements.Gate = "HOLD"
+	f.detail.Task.Requirements.Questions = "1. **Who needs this?** Name the audience.\n2. By when?"
+	p := page{Detail: f.detail, Form: url.Values{
+		"kind": {"answer_questions"}, "revision": {"3"}, "hash": {f.detail.Task.RequirementsHash}, "answer:0": {"Local developers"},
+	}}
+	fields := p.ClarificationFields()
+	if len(fields) != 2 || fields[0].Question != "Who needs this?" || fields[0].Detail != "Name the audience." || fields[0].Answer != "Local developers" {
+		t.Fatalf("unexpected answer fields: %+v", fields)
+	}
+	for _, key := range []string{"revision", "hash"} {
+		t.Run(key, func(t *testing.T) {
+			value := p.Form.Get(key)
+			p.Form.Set(key, "stale")
+			defer p.Form.Set(key, value)
+			if got := p.ClarificationFields()[0].Answer; got != "" {
+				t.Fatalf("answer from a different review displayed: %q", got)
+			}
+		})
+	}
+
+	b := newBrowser(t, f)
+	body := b.request("GET", "/tasks/task-1?tab=requirements", nil, "").Body.String()
+	answer, table := strings.Index(body, `id="answer-questions"`), strings.Index(body, `class="requirements-table"`)
+	if answer < 0 || table < answer || !strings.Contains(body, `for="answer-0">Who needs this?</label>`) || !strings.Contains(body, `aria-describedby="answer-hint-0"`) {
+		t.Fatal("held review should show labeled answer fields before the read-only table")
+	}
+	f.detail.Task.State = model.AwaitingScope
+	f.detail.Task.Requirements.Gate = "READY TO PLAN"
+	body = b.request("GET", "/tasks/task-1?tab=requirements", nil, "").Body.String()
+	if strings.Contains(body, `name="kind" value="answer_questions"`) || !strings.Contains(body, `name="decision:R1"`) {
+		t.Fatal("ready scope should offer approval decisions instead of answer fields")
 	}
 }
 
@@ -176,7 +215,7 @@ func TestRenderedControlsRespectRecoveryAndApprovalGates(t *testing.T) {
 	}
 	f.detail.Task.State = model.Implementing
 	page := b.request("GET", "/tasks/task-1?tab=requirements", nil, "")
-	for _, action := range []string{"draft_questions", "request_changes", "post_comment", "refresh_ticket"} {
+	for _, action := range []string{"answer_questions", "draft_questions", "request_changes", "post_comment", "refresh_ticket"} {
 		if strings.Contains(page.Body.String(), `name="kind" value="`+action+`"`) {
 			t.Errorf("active phase rendered %s control", action)
 		}
