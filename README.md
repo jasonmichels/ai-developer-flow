@@ -57,6 +57,14 @@ The application never merges, deploys, or pushes a branch. GitLab comments requi
 
 ## Run the existing dashboard
 
+The [free-shipping demo](#reproducible-demo) uses simulated agents and runs real Go tests. **Mission control** shows when the task is ready for your review.
+
+![Mission control shows the free-shipping task at Handoff, with one passing check and no unresolved findings.](docs/screenshots/dashboard-overview.png)
+
+Open **Results & evidence** to see which order amounts the test covered and inspect the change to `shipping.go`.
+
+![The results page shows the shipping threshold test passed for orders of $0, $99, $100, and $101 and lists the changed file.](docs/screenshots/dashboard-results.png)
+
 Prerequisites: Git, Go 1.26 or a Go installation with automatic toolchain download enabled, and macOS for live sandboxed agent/check execution. The pinned SQLite dependency requires Go 1.26. The dashboard and deterministic fixture tests do not require model credentials.
 
 ```sh
