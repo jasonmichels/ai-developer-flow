@@ -2,6 +2,10 @@
 
 The intended deployment is one engineer on a trusted local machine. The Codex workflow and dashboard support macOS and Windows with WSL2. Models, tickets, comments, repository files, and CLI output are untrusted inputs. The application and authenticated human controls define authority.
 
+## Report a vulnerability
+
+Send suspected vulnerabilities to the maintainer through GitHub’s private reporting form. Include the affected version or commit, your platform, what you observed, and the potential impact. Remove credentials, personal data, and private project content from any excerpts you share. [Report a vulnerability privately](https://github.com/jasonmichels/ai-developer-flow/security/advisories/new)
+
 ## Browser and local state
 
 - The CLI binds only to an explicit loopback IP. The web handler also checks the request host to resist DNS rebinding.

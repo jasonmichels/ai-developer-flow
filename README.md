@@ -137,3 +137,5 @@ It makes a real provider request, stops at scope approval or clarification, and 
 - Process-group cleanup is best effort on macOS. Deliberately detached descendants may temporarily outlive a run, with access limited to its discarded stage/scratch and other allowed resources; the provider proxy closes. This is not a VM, complete descendant reaping, or CPU/memory resource containment.
 
 [Architecture](docs/architecture.md) · [Security model](docs/security.md) · [Operator runbook](docs/runbook.md) · [Configuration example](config.example.json) · [Requirements review](docs/requirements-review.md) · [Original specification](docs/AI_ENGINEERING_PLATFORM_SPEC.md)
+
+[Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

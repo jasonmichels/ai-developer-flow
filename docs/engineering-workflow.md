@@ -5,8 +5,7 @@ Start a ticket, pause at the agreed plan, or resume saved work in a fresh Codex 
 ## Install on a new Mac
 
 1. Install Git, Go 1.26 or newer, the Codex desktop app, and the Claude Code CLI. Sign in to Codex. The live reviewer uses the macOS Seatbelt sandbox. [Go downloads](https://go.dev/dl/) · [Claude Code setup](https://code.claude.com/docs/en/setup)
-2. Authorize Git for your GitHub account with access to `jasonmichels/ai-developer-flow`. For example, with GitHub CLI installed, run `gh auth login --hostname github.com --git-protocol https` and then `gh auth setup-git --hostname github.com`. If you use SSH, clone with `git clone git@github.com:jasonmichels/ai-developer-flow.git` in step 4.
-3. For subscription usage, sign in to the official Claude Code CLI with your Claude account. Run these checks from your normal macOS terminal.
+2. For subscription usage, sign in to the official Claude Code CLI with your Claude account. Run these checks from your normal macOS terminal.
 
    ```sh
    git --version
@@ -16,7 +15,7 @@ Start a ticket, pause at the agreed plan, or resume saved work in a fresh Codex 
    claude auth status
    ```
 
-4. Clone, build, and install the companion.
+3. Clone, build, and install the companion.
 
    ```sh
    git clone https://github.com/jasonmichels/ai-developer-flow.git
@@ -64,7 +63,7 @@ For an existing installation, update your companion checkout and repeat your pla
 
 | Symptom | What to check |
 | --- | --- |
-| GitHub says the repository was not found | Verify that Git is authenticated as an account with access to the private repository. |
+| GitHub says the repository was not found | Check the clone URL. For a private checkout, authenticate with a GitHub account that has access to it. |
 | Setup cannot find Claude Code | Put `claude` on your terminal's `PATH` or use `./bin/engineer setup --user --claude /absolute/path/to/claude`. Pass the same `--claude` path to `mcp --check`. |
 | Capability check says Claude is unsupported | Check the reported CLI capabilities. On WSL2, use the native Linux Claude executable and check that `/usr/bin/bwrap` is installed and the kernel permits unprivileged user namespaces. |
 | Claude authentication failed or expired | Open Claude Code to refresh the session or sign in again. Run `mcp --check` from your normal terminal, then ask Codex to retry the saved review. |
