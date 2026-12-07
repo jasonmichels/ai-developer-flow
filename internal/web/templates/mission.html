@@ -113,7 +113,7 @@
 <div class="agent-pair">{{with missionProvider . "codex"}}<div class="agent-tile" data-active="{{.Active}}"><span class="agent-avatar" aria-hidden="true">C<span>↗</span></span><div><strong>{{.Name}}</strong><span class="agent-role">{{.Role}}</span></div><span class="agent-status">{{.Status}}</span></div>{{end}}{{with missionProvider . "claude"}}<div class="agent-tile" data-active="{{.Active}}"><span class="agent-avatar claude" aria-hidden="true">✳</span><div><strong>{{.Name}}</strong><span class="agent-role">{{.Role}}</span></div><span class="agent-status">{{.Status}}</span></div>{{end}}</div>
 <div class="inspector-next">{{with nextStep .}}<p class="eyebrow">Next move</p><h3>{{.Title}}</h3><p>{{.Text}}</p>{{end}}</div>
 <div class="evidence-strip" aria-label="Recorded evidence">{{range taskEvidence .}}<div class="evidence-fact {{.Tone}}" title="{{.Detail}}"><small>{{.Label}}</small><strong>{{.Value}}</strong><span class="sr-only">{{.Detail}}</span></div>{{end}}</div>
-<div class="inspector-actions"><a class="button primary" href="{{(nextStep .).Href}}#task-content">{{(nextStep .).Action}} <span aria-hidden="true">↗</span></a><a class="inspector-detail-link" href="/tasks/{{.ID}}?tab=timeline">Explore the record →</a></div>
+<div class="inspector-actions"><a class="button primary" href="{{(nextStep .).Href}}">{{(nextStep .).Action}} <span aria-hidden="true">↗</span></a><a class="inspector-detail-link" href="/tasks/{{.ID}}?tab=timeline">Explore the record →</a></div>
 {{end}}
 
 {{define "task-workbench"}}
@@ -122,7 +122,7 @@
 <div class="task-signal-bar"><span><strong>{{label .Detail.Task.Implementer}}</strong> implements <span aria-hidden="true">↔</span> <strong>{{label .Detail.Task.Reviewer}}</strong> independently reviews</span><span class="connection-label" data-connection data-state="live" role="status"><span class="online-dot"></span><span data-connection-text>Connecting…</span></span></div>
 <div class="task-workbench">
   <div class="journey-panel"><div class="canvas-toolbar"><div><span class="eyebrow">Mission trajectory</span><h2>Every step leaves evidence.</h2></div><span class="muted-text">Select a step to inspect</span></div><ol class="task-journey" aria-label="Workflow progress">{{range progress .Detail.Task}}<li class="{{.Status}}"><a class="journey-step {{.Status}}" href="{{taskStageLink $.Detail.Task .Key}}#task-content" {{if eq .Status "current"}}aria-current="step"{{end}}><span class="journey-node" aria-hidden="true">{{if eq .Status "complete"}}✓{{else}}{{printf "%02d" .Number}}{{end}}</span><span class="journey-copy"><span class="sr-only">{{.Status}}: </span><strong>{{.Label}}</strong><small>{{.Detail}}</small></span></a></li>{{end}}</ol><div class="evidence-strip task-evidence" aria-label="Recorded mission evidence">{{range taskEvidence .Detail.Task}}<div class="evidence-fact {{.Tone}}" title="{{.Detail}}"><small>{{.Label}}</small><strong>{{.Value}}</strong><span class="sr-only">{{.Detail}}</span></div>{{end}}</div></div>
-  <aside class="task-brief">{{with nextStep .Detail.Task}}<p class="eyebrow">Your next move</p><h2>{{.Title}}</h2><p>{{.Text}}</p><a class="button primary" href="{{.Href}}#task-content">{{.Action}} ↗</a>{{end}}</aside>
+  <aside class="task-brief">{{with nextStep .Detail.Task}}<p class="eyebrow">Your next move</p><h2>{{.Title}}</h2><p>{{.Text}}</p><a class="button primary" href="{{.Href}}">{{.Action}} ↗</a>{{end}}</aside>
 </div>
 {{end}}
 

@@ -16,6 +16,27 @@ import (
 	"developeragent/internal/runner"
 )
 
+func TestMissingDashboardExecutableStopsBeforeOutputRetry(t *testing.T) {
+	e, fixture, root := newEngine(t)
+	task := seed(t, e, fixture, root)
+	e.UseLiveAdapters()
+	settings, err := e.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.CodexPath = filepath.Join(root, "missing-codex")
+	if err := e.Configure(settings); err != nil {
+		t.Fatal(err)
+	}
+	act(t, e, task.ID, model.Action{Kind: "analyze"})
+	e.Tick(context.Background())
+	e.Tick(context.Background())
+	task = detail(t, e, task.ID).Task
+	if task.State != model.Blocked || len(task.Runs) != 1 || !strings.Contains(task.Reason, "agent did not start") || !strings.Contains(task.Reason, settings.CodexPath) {
+		t.Fatalf("missing CLI should block once with its launch error: %s (%s), %d runs", task.State, task.Reason, len(task.Runs))
+	}
+}
+
 // TestLiveCanonicalRequirementsIntake is deliberately opt-in: it makes one
 // real read-only model request (plus at most the adapter's bounded correction)
 // against a newly copied disposable fixture. It never approves implementation.

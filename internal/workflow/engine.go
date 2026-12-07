@@ -128,8 +128,11 @@ func (e *Engine) AddRepository(r model.Repository) (model.Repository, error) {
 	err = e.Store.AddRepository(r)
 	return r, err
 }
+
+const maxSpecificationBytes = 256 << 10
+
 func (e *Engine) CreateTask(n model.NewTask) (model.Task, error) {
-	if strings.TrimSpace(n.Title) == "" || len(n.Title) > 240 || len(n.Description) > 256<<10 || len(n.Source) > 2048 {
+	if strings.TrimSpace(n.Title) == "" || len(n.Title) > 240 || len(n.Description) > maxSpecificationBytes || len(n.Source) > 2048 {
 		return model.Task{}, errors.New("provide a title (up to 240 characters) and a bounded specification")
 	}
 	if strings.TrimSpace(n.Description) == "" && strings.TrimSpace(n.Source) == "" {
@@ -195,6 +198,15 @@ func (e *Engine) Act(id string, a model.Action) (model.Task, error) {
 		}
 		t.State = model.Intake
 		t.Reason = "Queued for read-only intake and requirements review"
+	case "answer_questions":
+		if err := appendClarificationAnswers(&t, a); err != nil {
+			return t, err
+		}
+		d = &model.Decision{Kind: a.Kind, ArtifactHash: a.Hash, Rationale: "Submitted clarification answers and requested a new requirements review"}
+		artifacts = append(artifacts, store.Artifact(t.ID, "ticket", t.Description))
+		invalidate(&t)
+		t.State = model.Intake
+		t.Reason = "Answers saved. Queued for read-only requirements review"
 	case "approve_scope":
 		if !oneOf(string(t.State), string(model.AwaitingScope), string(model.Clarification)) || t.Requirements == nil || a.Hash != t.RequirementsHash {
 			return t, errors.New("scope review is not current; refresh before approving")
@@ -256,7 +268,7 @@ func (e *Engine) Act(id string, a model.Action) (model.Task, error) {
 		if active(t.State) {
 			return t, errors.New("cancel active execution before changing scope")
 		}
-		if strings.TrimSpace(a.Text) == "" || len(a.Text) > 256<<10 {
+		if strings.TrimSpace(a.Text) == "" || len(a.Text) > maxSpecificationBytes {
 			return t, errors.New("provide the complete revised specification")
 		}
 		t.Description = Redact(a.Text)
@@ -387,6 +399,52 @@ func (e *Engine) Act(id string, a model.Action) (model.Task, error) {
 	err = e.Store.Save(&t, from, "human", t.Reason, d, artifacts...)
 	return t, err
 }
+
+func appendClarificationAnswers(t *model.Task, a model.Action) error {
+	if t.State != model.Clarification || t.Requirements == nil || t.Requirements.Gate != "HOLD" ||
+		a.Hash == "" || a.Hash != t.RequirementsHash || a.Revision != t.Revision {
+		return errors.New("these questions have changed; refresh the requirements before answering")
+	}
+	questions := t.Requirements.ClarificationPrompts()
+	if len(a.Answers) != len(questions) {
+		return errors.New("submitted answers do not match this review's questions")
+	}
+	var pairs strings.Builder
+	for i, answer := range a.Answers {
+		answer = strings.TrimSpace(answer)
+		if answer == "" {
+			continue
+		}
+		if pairs.Len()+len(questions[i])+len(answer) > maxSpecificationBytes {
+			return errors.New("clarification answers exceed the specification size limit")
+		}
+		fmt.Fprintf(&pairs, "\n\nQuestion: %s\nAnswer: %s", Redact(questions[i]), Redact(answer))
+	}
+	if pairs.Len() == 0 {
+		return errors.New("enter at least one answer before submitting")
+	}
+	block := "Clarification answers" + pairs.String()
+	updatedSpec := t.Description + "\n\n" + block
+	updatedContext := updatedSpec
+	if t.Source != "" {
+		// Intake fetches the remote ticket again and combines it with UserContext.
+		// Keep only the human-provided context here, including prior answers.
+		updatedContext = block
+		if t.UserContext != "" {
+			updatedContext = t.UserContext + "\n\n" + block
+		} else {
+			updatedSpec = ticketWithContext(t.Description, updatedContext)
+		}
+	}
+	if len(updatedContext) > maxSpecificationBytes {
+		return errors.New("the specification and answers exceed the 256 KiB limit")
+	}
+	t.Description = updatedSpec
+	t.UserContext = updatedContext
+	t.SourceHash = store.Hash(updatedSpec)
+	return nil
+}
+
 func resetExecution(t *model.Task) {
 	t.Native = nil
 	t.MRDraft = ""

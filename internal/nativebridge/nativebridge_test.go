@@ -125,6 +125,34 @@ func TestUpdateContextResumesWithoutGeneration(t *testing.T) {
 	}
 }
 
+func TestNativeCodexUsesDashboardExecutableDiscovery(t *testing.T) {
+	exe, dir, contextPath := fixtureSetup(t, "")
+	t.Setenv("HOME", dir)
+	t.Setenv("PATH", t.TempDir())
+	bin := filepath.Join(dir, ".local", "bin")
+	if err := os.MkdirAll(bin, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(bin, "codex")
+	if err := os.Symlink(exe, path); err != nil {
+		t.Fatal(err)
+	}
+	session, err := Prepare(context.Background(), "codex", dir, contextPath, "Read the handoff", "Task", "codex", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := canonicalDirectory(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session.ResumeCommand != shellCommand(canonical, path, "resume", fixtureID) {
+		t.Fatalf("terminal fallback uses a different Codex executable or worktree: %s", session.ResumeCommand)
+	}
+	if err := UpdateContext(context.Background(), fixtureID, "Read the final checks", "codex"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCodexRejectsProtocolFailures(t *testing.T) {
 	for _, mode := range []string{"malformed", "error", "wrong-id", "missing-result", "invalid-thread-id", "ephemeral", "interactive", "turn-started", "oversized", "early-exit", "active", "unsupported", "hooks-enforced"} {
 		t.Run(mode, func(t *testing.T) {
@@ -200,6 +228,10 @@ func TestCodexRealIsolatedPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const refreshed = "Review the final handoff checks in this fixture."
+	if err := UpdateContext(context.Background(), r.SessionID, refreshed, path); err != nil {
+		t.Fatalf("refresh the saved chat at final handoff: %v", err)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	c, err := startClient(ctx, path, dir)
@@ -244,7 +276,7 @@ func TestCodexRealIsolatedPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(items), "Native bridge isolated persistence fixture.") {
+	if !strings.Contains(string(items), "Native bridge isolated persistence fixture.") || !strings.Contains(string(items), refreshed) {
 		t.Log("Raw injected context precedes turn-grouped history; the history API currently returns no visible turn items.")
 		var thread struct {
 			Thread struct {
@@ -260,7 +292,7 @@ func TestCodexRealIsolatedPersistence(t *testing.T) {
 			t.Fatal("fixture rollout escaped isolated CODEX_HOME")
 		}
 		rollout, err := os.ReadFile(thread.Thread.Path)
-		if err != nil || !strings.Contains(string(rollout), "Native bridge isolated persistence fixture.") {
+		if err != nil || !strings.Contains(string(rollout), "Native bridge isolated persistence fixture.") || !strings.Contains(string(rollout), refreshed) {
 			t.Fatalf("injected context missing from isolated persisted rollout: %v", err)
 		}
 	}

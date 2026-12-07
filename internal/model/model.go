@@ -54,12 +54,13 @@ type Requirement struct {
 }
 
 type Requirements struct {
-	Gate            string        `json:"gate"`
-	Outcome         string        `json:"outcome"`
-	Items           []Requirement `json:"items"`
-	Simplifications []string      `json:"simplifications"`
-	Questions       string        `json:"questions"`
-	Markdown        string        `json:"markdown"`
+	Gate              string        `json:"gate"`
+	Outcome           string        `json:"outcome"`
+	Items             []Requirement `json:"items"`
+	Simplifications   []string      `json:"simplifications"`
+	Questions         string        `json:"questions"`
+	BlockingQuestions []string      `json:"blocking_questions,omitempty"`
+	Markdown          string        `json:"markdown"`
 }
 
 type Scope struct {
@@ -277,6 +278,8 @@ type NewTask struct {
 }
 
 type Action struct {
+	Answers   []string          `json:"answers,omitempty"`
+	Revision  int               `json:"revision,omitempty"`
 	Provider  string            `json:"provider"`
 	Kind      string            `json:"kind"`
 	Hash      string            `json:"hash"`

@@ -19,8 +19,8 @@ const (
 // The network namespace has only loopback. The only host socket mounted in the
 // sandbox serves the existing CONNECT and ClientHello validation directly.
 func RunSandboxProxyExec(args []string) (int, error) {
-	if len(args) == 0 || args[0] != guestClaude {
-		return 1, errors.New("expected the sandbox reviewer executable")
+	if len(args) == 0 || (args[0] != guestClaude && args[0] != guestCodex) {
+		return 1, errors.New("expected a sandbox provider executable")
 	}
 	if err := restrictLinuxReviewSockets(); err != nil {
 		return 1, err

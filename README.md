@@ -57,7 +57,7 @@ Open **Results & evidence** to see which order amounts the test covered and insp
 
 ![The results page shows the shipping threshold test passed for orders of $0, $99, $100, and $101 and lists the changed file.](docs/screenshots/dashboard-results.png)
 
-Prerequisites: Git, Go 1.26 or a Go installation with automatic toolchain download enabled, and macOS for live sandboxed agent/check execution. The pinned SQLite dependency requires Go 1.26. The dashboard and deterministic fixture tests do not require model credentials.
+Prerequisites: Git, Go 1.26 or a Go installation with automatic toolchain download enabled, and either macOS or WSL2 with Bubblewrap and user namespaces enabled for live execution. Use signed-in native Codex and Claude CLIs in the same environment as the server. The pinned SQLite dependency requires Go 1.26. The dashboard and deterministic fixture tests do not require model credentials.
 
 ```sh
 go build -o bin/engineer ./cmd/engineer
@@ -74,7 +74,7 @@ Use `-addr 127.0.0.1:PORT` to select another loopback port. Public or LAN bindin
 1. In **Settings**, select the Codex and Claude executable paths. Use absolute paths when a CLI is not on the server process's `PATH`. The capability check reports installed versions, required flags, sandbox availability, and sanitized local authentication status. Sign in through each provider's normal flow; local login status does not prove network or model availability.
 2. Register a clean local Git repository, its base branch, optional GitLab project path, and trusted check commands. Commands are JSON argument arrays, for example `["go", "test", "./..."]`; they are not shell expressions. Live runs use disposable source copies capped at 64 MiB. Ignored dependency trees are not copied; use tracked vendoring or available permitted tool caches. Missing dependencies fail visibly, and verification commands have no network access.
 3. Create a task from pasted requirements or a configured GitLab source. The default team is you + Codex for implementation, with Claude providing independent critique.
-4. Start requirements analysis. Review each requirement and explicitly include, defer, or exclude it. Explain exclusions and unresolved decisions. A `HOLD` report requires revised input and another analysis.
+4. Start requirements analysis. If the review asks for clarification, open **Requirements**, type your responses under the questions, and click **Save answers and review again**. When the review is ready for a scope decision, choose **Include**, **Defer**, or **Exclude** for each requirement and explain your decisions.
 5. Approve the exact scope, then separately approve the plan. For new dashboard tasks, the worker prepares an isolated task worktree and hands control to you. Open **Native workspace**, prepare the saved chat, and open it in Codex desktop. Implement and steer there; keep changes uncommitted for review.
 6. Stop native agent turns and return control from the app or `engineer native`. Fresh checks run, Claude critiques the candidate, Codex responds and fixes findings, and final verification checks the approved requirements. Review rounds are bounded; disagreements or scope changes come back to you.
 7. Inspect the final evidence and use **Prepare return to Codex**. Read the refreshed context in the saved native chat, then decide how to commit. Accepting the app's handoff does not commit, push, merge or create an MR.
@@ -125,7 +125,7 @@ It makes a real provider request, stops at scope approval or clarification, and 
 
 ## Scope and current limits
 
-- Windows with WSL2 supports all stages in the Codex conversation. Codex performs native edits and checks. Bubblewrap isolates the independent Claude reviews. The dashboard's automated agent and check execution requires macOS Seatbelt.
+- Windows with WSL2 supports all stages in the Codex conversation. Codex performs native edits and checks. Bubblewrap isolates the independent Claude reviews. When you use the dashboard, Bubblewrap isolates its Codex and Claude runs and its offline verification commands. On macOS the dashboard uses Seatbelt.
 - Automated implementation and review fixes use host-published staging copies. Native work uses your coding tool's normal permissions in the task worktree. Stop native turns before returning control; the app cannot lock out independently opened editors. Checks use separate copies and never publish their changes.
 - Native steering chats receive labeled task context. Automated reviewer conversations stay independent; native messages are not continuously mirrored into the dashboard. Read the refreshed context file when returning to an already open chat.
 - One workflow phase runs at a time. Each implementation has its own branch and worktree; parallel task execution is not enabled.

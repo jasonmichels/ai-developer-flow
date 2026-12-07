@@ -9,10 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,30 +99,46 @@ func ResolvePath(provider, configured string) (string, error) {
 	if provider != "codex" && provider != "claude" {
 		return "", errors.New("provider must be codex or claude")
 	}
-	if configured != "" {
-		p, e := exec.LookPath(configured)
-		if e != nil {
-			if configured != provider {
-				return "", e
-			}
-		} else {
-			return filepath.Abs(p)
+	if configured != "" && configured != provider {
+		path, err := exec.LookPath(configured)
+		if err != nil {
+			return "", err
 		}
-	}
-	if p, e := exec.LookPath(provider); e == nil {
-		return filepath.Abs(p)
+		return providerExecutable(provider, path)
 	}
 	home, _ := os.UserHomeDir()
-	candidates := []string{filepath.Join(home, ".local", "bin", provider), filepath.Join("/opt/homebrew/bin", provider), filepath.Join("/usr/local/bin", provider)}
+	var candidates []string
+	if path, err := exec.LookPath(provider); err == nil {
+		candidates = append(candidates, path)
+	}
+	candidates = append(candidates, filepath.Join(home, ".local", "bin", provider))
+	if provider == "codex" && runtime.GOOS == "linux" {
+		candidates = append(candidates, filepath.Join(home, ".local", "share", "codex", "desktop-cli", "public", "current", "codex"))
+	}
+	candidates = append(candidates, filepath.Join("/opt/homebrew/bin", provider), filepath.Join("/usr/local/bin", provider))
 	if provider == "codex" {
-		candidates = append(candidates, "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex", "/Applications/Codex.app/Contents/Resources/codex")
+		if runtime.GOOS == "linux" {
+			candidates = append(candidates, "/usr/bin/codex")
+		} else {
+			candidates = append(candidates, "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex", "/Applications/Codex.app/Contents/Resources/codex")
+		}
 	}
 	more, _ := filepath.Glob(filepath.Join(home, ".nvm", "versions", "node", "*", "bin", provider))
 	candidates = append(candidates, more...)
-	for _, p := range candidates {
-		if st, e := os.Stat(p); e == nil && !st.IsDir() && st.Mode()&0111 != 0 {
-			return p, nil
+	var invalid error
+	for _, path := range candidates {
+		if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode()&0111 != 0 {
+			resolved, err := providerExecutable(provider, path)
+			if err == nil {
+				return resolved, nil
+			}
+			if invalid == nil {
+				invalid = err
+			}
 		}
+	}
+	if invalid != nil {
+		return "", invalid
 	}
 	return "", fmt.Errorf("%s executable not found; configure its absolute path", provider)
 }
@@ -240,7 +258,14 @@ func (r *Runner) Run(ctx context.Context, req Request) (result Result, returnedE
 		return result, err
 	}
 	defer os.RemoveAll(scratch)
-	args, finalFile, err := buildArgs(req, cwd, scratch, readOnly)
+	// The app-server receives paths inside the provider's filesystem. On
+	// Linux its working directory and temporary storage have fixed guest paths.
+	req.CWD = cwd
+	cliScratch := scratch
+	if runtime.GOOS == "linux" && req.Provider == "codex" {
+		req.CWD, cliScratch = "/evidence", "/tmp"
+	}
+	args, finalFile, err := buildArgs(req, req.CWD, cliScratch, readOnly)
 	if err != nil {
 		return result, err
 	}
@@ -256,7 +281,7 @@ func (r *Runner) Run(ctx context.Context, req Request) (result Result, returnedE
 			returnedErr = redactPrivateCredential(&result, returnedErr, privateEnv)
 		}()
 	}
-	if req.Provider == "codex" {
+	if req.Provider == "codex" && runtime.GOOS != "linux" {
 		// Use CODEX_HOME for its documented purpose: process-local state. Keep
 		// the user's settings/history untouched and expose only saved auth.
 		home := os.Getenv("CODEX_HOME")
@@ -360,8 +385,8 @@ func buildArgs(req Request, cwd, scratch string, readOnly bool) ([]string, strin
 // argv inside the same OS write boundary,
 // without provider credentials or network access. The engine owns the command
 // allowlist and must approve each configured command before calling this.
-func (r *Runner) ExecuteCheck(ctx context.Context, cwd string, argv []string, timeout time.Duration, outputLimit int) (Result, error) {
-	result := Result{ExitCode: -1, LaunchState: LaunchNotStarted}
+func (r *Runner) ExecuteCheck(ctx context.Context, cwd string, argv []string, timeout time.Duration, outputLimit int) (result Result, err error) {
+	result = Result{ExitCode: -1, LaunchState: LaunchNotStarted}
 	if len(argv) == 0 || argv[0] == "" {
 		return result, errors.New("check argv is empty")
 	}
@@ -381,7 +406,12 @@ func (r *Runner) ExecuteCheck(ctx context.Context, cwd string, argv []string, ti
 	if err != nil {
 		return result, err
 	}
-	defer os.RemoveAll(scratch)
+	defer func() {
+		if cleanupErr := removeCheckScratch(scratch); cleanupErr != nil {
+			err = errors.Join(err, fmt.Errorf("remove check scratch: %w", cleanupErr))
+			result.ExitCode = -1
+		}
+	}()
 	command, args, enforcement, err := sandboxCommand(path, argv[1:], dir, scratch, false, "")
 	if err != nil {
 		return result, err
@@ -391,6 +421,39 @@ func (r *Runner) ExecuteCheck(ctx context.Context, cwd string, argv []string, ti
 	result.CLIPath = path
 	result.Role = "check"
 	return result, err
+}
+
+// Dependency managers can leave read-only directories behind. Restore only
+// directory permissions in this run's scratch before retrying removal, even
+// if a check was canceled or failed partway through dependency extraction.
+func removeCheckScratch(scratch string) error {
+	if err := os.RemoveAll(scratch); err == nil {
+		return nil
+	}
+	parent, err := os.OpenRoot(filepath.Dir(scratch))
+	if err != nil {
+		return err
+	}
+	defer parent.Close()
+	dir := filepath.Base(scratch)
+	if err := parent.Chmod(dir, 0700); err != nil {
+		return err
+	}
+	root, err := parent.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	err = fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return root.Chmod(name, 0700)
+		}
+		return nil
+	})
+	return errors.Join(err, parent.RemoveAll(dir))
 }
 
 func (r *Runner) scratch() (string, error) {

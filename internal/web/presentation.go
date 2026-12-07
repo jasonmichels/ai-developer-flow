@@ -25,6 +25,33 @@ func canClarify(t model.Task) bool {
 	return !t.Simulated && (t.State == model.Draft || t.State == model.Clarification)
 }
 
+func canAnswerQuestions(t model.Task) bool {
+	return !t.Simulated && t.State == model.Clarification && t.Requirements != nil &&
+		t.Requirements.Gate == "HOLD" && t.RequirementsHash != ""
+}
+
+type clarificationField struct{ Question, Detail, Answer string }
+
+func (p page) ClarificationFields() []clarificationField {
+	t := p.Detail.Task
+	// A position identifies a question only within the displayed review.
+	sameReview := p.Form.Get("kind") == "answer_questions" && p.Form.Get("hash") == t.RequirementsHash &&
+		p.Form.Get("revision") == fmt.Sprint(t.Revision)
+	var fields []clarificationField
+	for i, prompt := range t.Requirements.ClarificationPrompts() {
+		field := clarificationField{Question: prompt}
+		if question, detail, ok := strings.Cut(prompt, "? "); ok {
+			field.Question = question + "?"
+			field.Detail = strings.TrimSpace(detail)
+		}
+		if sameReview {
+			field.Answer = p.Form.Get(fmt.Sprintf("answer:%d", i))
+		}
+		fields = append(fields, field)
+	}
+	return fields
+}
+
 func canCancel(t model.Task) bool {
 	return t.State != model.Completed && t.State != model.Canceled && !nativeHeld(t)
 }
@@ -139,7 +166,10 @@ func nextStep(t model.Task) NextStep {
 	case model.AwaitingScope:
 		n.Title, n.Text, n.Action, tab = "Choose the scope", "Include, defer, or exclude each requirement. Approving scope starts read-only planning.", "Review scope", "requirements"
 	case model.Clarification:
-		n.Title, n.Text, n.Action, tab = "Clarify the request", "Review the questions, update the specification with your answers, then run requirements analysis again.", "Resolve questions", "requirements"
+		n.Title, n.Text, n.Action, tab = "Clarification needed", t.Reason, "View requirements", "requirements"
+		if canAnswerQuestions(t) {
+			n.Text, n.Action = "Answer the reviewer’s questions to continue requirements review.", "Answer questions"
+		}
 	case model.Planning:
 		n.Title, n.Text, n.Action, tab = "Preparing your implementation plan", "The agent is mapping the approved requirements to code changes, risks, and checks. Implementation waits for your approval.", "View plan", "plan"
 	case model.AwaitingPlan:
@@ -199,7 +229,11 @@ func nextStep(t model.Task) NextStep {
 	if t.Simulated {
 		n.Text += " This task is a simulated demonstration; create a new task for live execution."
 	}
-	n.Href = "/tasks/" + url.PathEscape(t.ID) + "?tab=" + tab
+	fragment := "#task-content"
+	if canAnswerQuestions(t) {
+		fragment = "#answer-questions"
+	}
+	n.Href = "/tasks/" + url.PathEscape(t.ID) + "?tab=" + tab + fragment
 	return n
 }
 

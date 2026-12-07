@@ -2,6 +2,12 @@
 
 Results below describe specific executed checks. They do not imply that simulated agents are live providers or that every current execution path has been exercised against a provider account.
 
+## Live dashboard on WSL2
+
+The free-shipping example completed through the authenticated dashboard on WSL2 with Codex CLI `0.173.0-alpha.4.1` and Claude Code `2.1.332`. Codex reviewed the requirements and drafted the plan. The test operator approved the shipping-only scope and plan, prepared a native Codex chat in a temporary profile, and returned a deliberately incomplete candidate. The offline Go test reported that a $100 order still cost $10 to ship. Claude identified that defect and flagged the comment change as outside the one-line plan.
+
+The operator took back the fixture worktree, restored the comment, fixed the comparison, and returned it through the dashboard. The check passed, Claude reviewed and verified the corrected candidate, and the dashboard refreshed the native handoff and recorded final acceptance. A separate `TestLiveStagingPublication` run exercised the automated writable Codex role on a fresh copy of the same fixture, including the failing check, staged edit, host publication, and passing check.
+
 ## Native implementation and code review
 
 The native implementation tests cover exact planning-contract entry and continuity, complete transition-based change attribution, native-operation ownership, immutable candidates and bundles, required-check applicability, external input fingerprints, repair limits, cancellation, retained findings and three-call review accounting. Reviewer fixtures are simulated and do not claim Claude execution. MCP integration tests preserve the existing twelve tools and exercise all ten implementation routes; setup tests cover upgrades and customization conflicts. Shared artifact writing and snapshot comparison replace duplicated bodies while retaining their existing callers.

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"developeragent/internal/processcontrol"
+	"developeragent/internal/runner"
 )
 
 const maxContextBytes = 512 << 10
@@ -80,8 +81,9 @@ func Prepare(ctx context.Context, provider, cwd, contextPath, prompt, title, cod
 		result.ResumeCommand = shellCommand(cwd, claudePath, "--resume", id)
 		return result, nil
 	}
-	if codexPath == "" {
-		codexPath = "codex"
+	codexPath, err = runner.ResolvePath("codex", codexPath)
+	if err != nil {
+		return result, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
@@ -137,8 +139,9 @@ func UpdateContext(ctx context.Context, sessionID, prompt, codexPath string) err
 	if strings.TrimSpace(prompt) == "" || len(prompt) > maxContextBytes || strings.IndexByte(prompt, 0) >= 0 {
 		return errors.New("native context update is empty, oversized or invalid")
 	}
-	if codexPath == "" {
-		codexPath = "codex"
+	codexPath, err := runner.ResolvePath("codex", codexPath)
+	if err != nil {
+		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()

@@ -108,6 +108,7 @@ func New(service Service, token string) (http.Handler, error) {
 		"canRevise":            canRevise,
 		"canDraft":             canDraft,
 		"canClarify":           canClarify,
+		"canAnswerQuestions":   canAnswerQuestions,
 		"canCancel":            canCancel,
 		"canApproveScope":      canApproveScope,
 		"canApprovePlan":       canApprovePlan,
@@ -471,12 +472,21 @@ func (s *Server) task(w http.ResponseWriter, r *http.Request, sess session) {
 		}
 		kind := r.FormValue("kind")
 		switch kind {
-		case "analyze", "approve_scope", "approve_plan", "request_changes", "retry", "cancel", "complete", "draft_questions", "post_comment", "refresh_ticket", "native_takeover", "native_prepare", "native_return", "native_finish":
+		case "analyze", "answer_questions", "approve_scope", "approve_plan", "request_changes", "retry", "cancel", "complete", "draft_questions", "post_comment", "refresh_ticket", "native_takeover", "native_prepare", "native_return", "native_finish":
 		default:
 			http.Error(w, "Unknown action", 400)
 			return
 		}
 		a := model.Action{Kind: kind, Hash: r.FormValue("hash"), Rationale: r.FormValue("rationale"), Text: r.FormValue("text"), Provider: r.FormValue("provider"), Decisions: make(map[string]string)}
+		if kind == "answer_questions" {
+			tab = "requirements"
+			a.Revision, _ = strconv.Atoi(r.PostForm.Get("revision"))
+			if detail.Task.Requirements != nil {
+				for i := range detail.Task.Requirements.ClarificationPrompts() {
+					a.Answers = append(a.Answers, r.PostForm.Get("answer:"+strconv.Itoa(i)))
+				}
+			}
+		}
 		if detail.Task.Requirements != nil {
 			for _, req := range detail.Task.Requirements.Items {
 				a.Decisions[req.ID] = r.FormValue("decision:" + req.ID)
@@ -492,7 +502,11 @@ func (s *Server) task(w http.ResponseWriter, r *http.Request, sess session) {
 			s.render(w, 400, page{View: "task", Title: detail.Task.Title, Tab: tab, CSRF: sess.CSRF, Detail: detail, Settings: settings, Form: r.PostForm, Error: err.Error(), Revision: strconv.Itoa(detail.Task.Revision)})
 			return
 		}
-		http.Redirect(w, r, "/tasks/"+url.PathEscape(id)+"?tab="+url.QueryEscape(tab), http.StatusSeeOther)
+		location := "/tasks/" + url.PathEscape(id) + "?tab=" + url.QueryEscape(tab)
+		if kind == "answer_questions" {
+			location += "#task-content"
+		}
+		http.Redirect(w, r, location, http.StatusSeeOther)
 		return
 	}
 	if len(parts) != 1 {

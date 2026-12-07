@@ -36,7 +36,7 @@ flowchart LR
 | `internal/model` | Task, artifact, approval, requirement, review, plan, check, and settings structures. |
 | `internal/store` | SQLite schema, JSON documents, optimistic task revisions, transactional event/decision/artifact writes, and external-operation claims. |
 | `internal/workflow` | State transitions, exact-hash approvals, provider prompts/output validation, bounded review/rework, final evidence checks, cancellation, and restart recovery. |
-| `internal/runner` | Runtime CLI capability probes, argv construction, bounded stdout/stderr, timeout/cancel handling, redaction, and process isolation using macOS Seatbelt or Bubblewrap for read-only Claude reviews in WSL2. |
+| `internal/runner` | Runtime CLI capability probes, argv construction, bounded stdout/stderr, timeout/cancel handling, redaction, and process isolation using macOS Seatbelt or Linux Bubblewrap for provider runs and offline verification commands. |
 | `internal/nativebridge` | Saved native steering conversations, Codex metadata-only app-server preparation, and safely quoted native CLI commands. Separate from isolated automated runs. |
 | `internal/workspace` | Clean-state/base checks, task branches/worktrees, locks, read-only snapshots, per-run staging copies, rooted host publication, diff capture, and path safeguards. |
 | `internal/tickets` | Same-origin GitLab issue/MR ingestion, paginated discussion snapshots, versioning, and single-attempt comment writes. |
@@ -45,7 +45,7 @@ flowchart LR
 
 ## Provider transport
 
-Codex uses its local app-server JSON-RPC transport over stdio. Capability probing asks the installed binary to generate its protocol schema and verifies `externalSandbox` and structured-output support before a run. The host performs initialize → thread/start → turn/start and collects the bounded turn result. Its explicit external-sandbox policy delegates enforcement to the mandatory outer Seatbelt profile, avoiding an unsupported nested macOS sandbox. Interactive approval requests stop and escalate; they are not automatically granted.
+Codex uses its local app-server JSON-RPC transport over stdio. Capability probing asks the installed binary to generate its protocol schema and verifies `externalSandbox` and structured-output support before a run. The host performs initialize → thread/start → turn/start and collects the bounded turn result. Its explicit external-sandbox policy delegates enforcement to Seatbelt on macOS and Bubblewrap on WSL2. Interactive approval requests stop and escalate; they are not automatically granted.
 
 Claude uses its probed noninteractive CLI output/tool controls under the same mandatory process boundary. The two roles receive separate runs and snapshots. Local auth probes provide sanitized signed-in/not-authenticated status; they do not establish network or account entitlement.
 

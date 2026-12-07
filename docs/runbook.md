@@ -8,6 +8,8 @@ Use Ctrl-C or a normal termination signal to stop the server. It cancels the wor
 
 `doctor` probes configured executable versions, required help flags, OS sandbox availability, and local provider authentication status. It reports sanitized health information without credentials. A reported login does not prove subscription access, network reachability, or valid model responses. Perform normal provider sign-in outside the dashboard. Do not paste credentials into a task.
 
+On WSL2, run the server from the Linux distribution where the repositories, provider logins, and verification tools are installed. The dashboard recognizes the bundled Linux Codex CLI and the native payload of an official Linux npm installation. Register a verification command that works offline. Checks can use distribution-installed tools, local Go module download archives and installed Go toolchains, and Node from NVM. A launcher that depends on a private home directory, such as a virtual environment outside the project, needs an equivalent runtime available to the check.
+
 ## Native conversation workflow
 
 Use the [requirements](requirements-workflow.md), [planning](plan-workflow.md) and [implementation](implementation-workflow.md) guides for the Codex MCP workflow. Rebuild and repeat the [setup command for your platform](engineering-workflow.md). When updating Windows Codex from WSL, keep the same `--windows-home` path. `engineer mcp --check` probes local capabilities and reports the rubric hashes without a model request.
@@ -21,7 +23,7 @@ Private native records live in the existing requirements data directory with `pl
 | State | Operator action |
 | --- | --- |
 | Draft | Inspect pasted/source context and start analysis. |
-| Awaiting clarification | Answer the stated question, replace the complete specification, and rerun requirements review. |
+| Awaiting clarification | Open **Requirements**, answer the questions in place, and choose **Save answers and review again**. The dashboard adds the answers to the ticket context and starts a new read-only review. |
 | Awaiting scope approval | Inspect the matrix; record include/defer/exclude for every requirement and rationale where needed. |
 | Awaiting plan approval | Review affected files, risks, and requirement-to-check mapping; approve this exact version or request changes. |
 | Blocked after restart | Inspect retained worktree, latest run output, and current base before an explicit retry. |

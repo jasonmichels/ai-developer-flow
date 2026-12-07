@@ -104,8 +104,8 @@ func turnParams(req Request, cwd, threadID string) map[string]any {
 
 // runCodexAppServer implements the documented initialize -> thread/start ->
 // turn/start -> turn/completed lifecycle over bounded JSON lines. The enclosing
-// Seatbelt policy already applies to the CLI and every descendant; the explicit
-// externalSandbox policy avoids the forbidden nested-sandbox operation on macOS.
+// OS sandbox applies to the CLI and every descendant. cwd is the host launch
+// directory, and req.CWD is the workspace visible inside the sandbox.
 func runCodexAppServer(parent context.Context, path string, args []string, cwd string, req Request, env []string) (Result, error) {
 	r := Result{StartedAt: time.Now().UTC(), ExitCode: -1, LaunchState: LaunchNotStarted}
 	timeout := req.Timeout
@@ -192,7 +192,7 @@ func runCodexAppServer(parent context.Context, path string, args []string, cwd s
 			if protoErr = send(map[string]any{"method": "initialized", "params": map[string]any{}}); protoErr != nil {
 				break
 			}
-			protoErr = send(map[string]any{"id": 1, "method": "thread/start", "params": threadParams(req, cwd)})
+			protoErr = send(map[string]any{"id": 1, "method": "thread/start", "params": threadParams(req, req.CWD)})
 		case "1":
 			var response struct {
 				Thread struct {
@@ -204,7 +204,7 @@ func runCodexAppServer(parent context.Context, path string, args []string, cwd s
 				break
 			}
 			threadID = response.Thread.ID
-			protoErr = send(map[string]any{"id": 2, "method": "turn/start", "params": turnParams(req, cwd, threadID)})
+			protoErr = send(map[string]any{"id": 2, "method": "turn/start", "params": turnParams(req, req.CWD, threadID)})
 		}
 		switch msg.Method {
 		case "item/completed":

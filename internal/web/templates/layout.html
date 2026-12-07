@@ -138,7 +138,8 @@
 {{end}}
 
 {{define "task-actions"}}<div class="task-actions" id="task-actions">
-{{if canClarify .Detail.Task}}<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions">
+{{if canAnswerQuestions .Detail.Task}}<a class="button primary" href="?tab=requirements#answer-questions">Answer questions →</a>
+{{else if canClarify .Detail.Task}}<form method="post" action="/tasks/{{.Detail.Task.ID}}/actions">
 <input type="hidden" name="csrf" value="{{.CSRF}}">
 <input type="hidden" name="kind" value="analyze">
 <button class="button primary">{{if eqstate .Detail.Task.State "DRAFT"}}Analyze requirements{{else}}Analyze updated requirements{{end}} →</button>
@@ -227,6 +228,25 @@
 {{template "runs" .}}{{end}}
 
 {{define "requirements"}}
+{{if canAnswerQuestions .Detail.Task}}
+<section class="panel" id="answer-questions" aria-labelledby="answer-questions-title">
+<div class="section-heading"><h2 id="answer-questions-title">Answer clarification questions</h2></div>
+<form class="panel-form" method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=requirements">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="hidden" name="kind" value="answer_questions">
+<input type="hidden" name="hash" value="{{.Detail.Task.RequirementsHash}}">
+<input type="hidden" name="revision" value="{{.Detail.Task.Revision}}">
+<p class="clarification-intro">Answer in your own words. The reviewer will use your answers together with the original ticket.</p>
+{{range $i, $field := .ClarificationFields}}
+<div class="field">
+<label for="answer-{{$i}}">{{$field.Question}}</label>
+{{if $field.Detail}}<p class="hint" id="answer-hint-{{$i}}">{{$field.Detail}}</p>{{end}}
+<textarea id="answer-{{$i}}" name="answer:{{$i}}" rows="3" {{if $field.Detail}}aria-describedby="answer-hint-{{$i}}"{{end}}>{{$field.Answer}}</textarea>
+</div>
+{{end}}
+<button class="button primary" type="submit">Save answers and review again</button>
+</form>
+</section>{{end}}
 {{if .Detail.Task.Requirements}}<section class="panel">
 <div class="section-heading">
 <div>
@@ -237,7 +257,7 @@
 </div>
 <div class="panel-body">
 <p class="lead">{{.Detail.Task.Requirements.Outcome}}</p>
-<p class="hint">Include = build now. Defer = consider later. Exclude = leave out of this task. Every requirement needs an explicit choice.</p>
+{{if canAnswerQuestions .Detail.Task}}<p class="hint">Scope decisions open once the reviewer has enough information. <a href="#answer-questions">Answer the questions above</a> to continue.</p>{{else if canApproveScope .Detail.Task}}<p class="hint">Include = build now. Defer = consider later. Exclude = leave out of this task. Every requirement needs an explicit choice.</p>{{end}}
 <details class="artifact-meta">
 <summary>Review version</summary>
 <code>{{.Detail.Task.RequirementsHash}}</code>
@@ -306,10 +326,12 @@
 {{else}}<section class="panel">
 <div class="empty-state">
 <span class="empty-symbol" aria-hidden="true">◇</span>
-<h2>Understand the work before building it.</h2>
-<p>The canonical requirements-review skill checks the business outcome, evidence, ambiguity, existing code, and unnecessary scope.</p>{{template "task-actions" .}}</div>
+{{if eqstate .Detail.Task.State "INTAKE"}}<h2>Preparing requirements review</h2><p>The dashboard is gathering the ticket and repository for review.</p>
+{{else if eqstate .Detail.Task.State "REQUIREMENTS_REVIEW"}}<h2>Reviewing requirements</h2><p>The review will appear here when it finishes.</p>
+{{else}}<h2>Understand the work before building it.</h2><p>The canonical requirements-review skill checks the business outcome, evidence, ambiguity, existing code, and unnecessary scope.</p>{{end}}{{template "task-actions" .}}</div>
 </section>{{end}}
-<section class="panel" id="questions">
+{{if or .Detail.Task.Requirements .Detail.Task.DraftComment}}<details class="panel" id="questions">
+<summary>View or share the original questions</summary>
 <div class="section-heading">
 <div>
 <p class="eyebrow">Clarify before committing</p>
@@ -330,10 +352,10 @@
 <label class="check-label">
 <input type="checkbox" required> I approve posting this exact draft to the task’s GitLab source.</label>
 <button class="button" type="submit">Post to GitLab</button>
-</form>{{else}}<p class="hint">Copy this draft to share it. Direct posting needs a linked GitLab source, configured access, enabled posting, and an idle task.</p>{{end}}</div>{{else}}<p class="muted-text">After analysis, prepare a draft to copy or post with explicit approval. You can paste stakeholder answers into the revised specification below.</p>{{end}}</div>
-</section>
-{{if canRevise .Detail.Task}}<details class="panel" id="revise-context" {{if eqstate .Detail.Task.State "AWAITING_CLARIFICATION"}}open{{end}}>
-<summary>Revise requirements or add answers</summary>
+</form>{{else}}<p class="hint">Copy this draft to share it. Direct posting needs a linked GitLab source, configured access, enabled posting, and an idle task.</p>{{end}}</div>{{else}}<p class="muted-text">Prepare a draft to share these questions with someone else.</p>{{end}}</div>
+</details>{{end}}
+{{if canRevise .Detail.Task}}<details class="panel" id="revise-context" {{if eq (formValue .Form "kind" "") "request_changes"}}open{{end}}>
+<summary>Edit the full specification</summary>
 <div class="panel-body">
 <p class="hint">This replaces the specification and clears current scope and plan approvals. Previous decisions stay in the timeline. After saving, start requirements analysis again.</p>
 <form method="post" action="/tasks/{{.Detail.Task.ID}}/actions?tab=requirements">

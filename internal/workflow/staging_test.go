@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -14,8 +13,8 @@ import (
 )
 
 func TestProductionCheckStagingProtectsCanonicalFromDetachedWriter(t *testing.T) {
-	if runtime.GOOS != "darwin" || !runner.SandboxAvailable() {
-		t.Skip("macOS production sandbox required")
+	if !runner.SandboxAvailable() {
+		t.Skip("production sandbox required")
 	}
 	e, fixture, root := newEngine(t)
 	task := seed(t, e, fixture, root)
@@ -49,8 +48,8 @@ func TestProductionCheckStagingProtectsCanonicalFromDetachedWriter(t *testing.T)
 }
 
 func TestProductionCheckUsesRealSourceAndRejectsMutation(t *testing.T) {
-	if runtime.GOOS != "darwin" || !runner.SandboxAvailable() {
-		t.Skip("macOS production sandbox required")
+	if !runner.SandboxAvailable() {
+		t.Skip("production sandbox required")
 	}
 	e, fixture, root := newEngine(t)
 	task := seed(t, e, fixture, root)
