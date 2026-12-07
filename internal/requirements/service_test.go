@@ -358,8 +358,11 @@ func TestStorageCannotBeInsideSource(t *testing.T) {
 
 func TestConcurrentClientsClaimOnlyOnceAndShutdownInterrupts(t *testing.T) {
 	var calls atomic.Int32
+	started := make(chan struct{})
 	reviewer := reviewerFunc(func(ctx context.Context, req runner.Request) (runner.Result, error) {
-		calls.Add(1)
+		if calls.Add(1) == 1 {
+			close(started)
+		}
 		<-ctx.Done()
 		return runner.Result{Canceled: true}, ctx.Err()
 	})
@@ -391,6 +394,11 @@ func TestConcurrentClientsClaimOnlyOnceAndShutdownInterrupts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("reviewer did not start")
+	}
 	if calls.Load() != 1 {
 		t.Fatalf("claimed the same review %d times", calls.Load())
 	}
@@ -408,5 +416,24 @@ func TestConcurrentClientsClaimOnlyOnceAndShutdownInterrupts(t *testing.T) {
 	r, err = restarted.Status(context.Background(), r.ID)
 	if err != nil || r.Status != "interrupted" || calls.Load() != 1 {
 		t.Fatalf("shutdown/restart lost ownership semantics: %+v %v", r, err)
+	}
+}
+
+func TestReviewWaitsForPendingClaimUntilCallerDeadline(t *testing.T) {
+	s := serviceForTest(t, reviewerFunc(func(context.Context, runner.Request) (runner.Result, error) {
+		return goodResult(), nil
+	}))
+	r := beginForTest(t, s, BeginInput{Context: "Request"})
+	release, err := s.lock(context.Background(), r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+	defer cancel()
+	_, err = s.Review(ctx, ReviewInput{r.ID, "Initial report"})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected to wait for the pending claim until the caller deadline, got %v", err)
 	}
 }

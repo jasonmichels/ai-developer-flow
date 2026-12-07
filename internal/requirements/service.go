@@ -126,46 +126,41 @@ func (s *Service) Review(ctx context.Context, in ReviewInput) (Record, error) {
 	if strings.TrimSpace(in.CodexAssessment) == "" || len(in.CodexAssessment) > maxAssessment {
 		return r, errors.New("Codex assessment must be nonempty and no larger than 2 MiB")
 	}
-	if r.SupersededBy != "" {
-		return r, ErrConflict
-	}
-	if r.CodexAssessment != "" {
-		if r.CodexAssessment == in.CodexAssessment {
-			return r, nil // Duplicate delivery does not invoke Claude again.
-		}
-		return r, errors.New("initial assessment is immutable; begin a new input revision")
-	}
-	if r.Status != "ready" {
-		return r, errors.New("review is not ready; begin a new input revision to retry")
-	}
-	probe, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
-	defer cancel()
-	release, err := s.lock(probe, r.ID)
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-			latest, e := s.load(ctx, r.ID)
-			if e == nil && latest.CodexAssessment == in.CodexAssessment {
-				return latest, nil
-			}
-			return latest, ErrConflict
-		}
-		return r, err
-	}
+	var release func()
 	started := false
 	defer func() {
-		if !started {
+		if release != nil && !started {
 			release()
 		}
 	}()
-	r, err = s.load(ctx, r.ID)
-	if err != nil {
-		return r, err
-	}
-	if r.Status != "ready" || r.CodexAssessment != "" {
-		if r.CodexAssessment == in.CodexAssessment && r.SupersededBy == "" {
-			return r, nil
+	for {
+		if r.SupersededBy != "" {
+			return r, ErrConflict
 		}
-		return r, ErrConflict
+		if r.CodexAssessment != "" {
+			if r.CodexAssessment == in.CodexAssessment {
+				return r, nil // Duplicate delivery does not invoke Claude again.
+			}
+			return r, errors.New("initial assessment is immutable; begin a new input revision")
+		}
+		if r.Status != "ready" {
+			return r, errors.New("review is not ready; begin a new input revision to retry")
+		}
+		if release != nil {
+			break
+		}
+		// The owner holds the lock for the full review. Recheck its saved
+		// claim so a duplicate only waits until the assessment is visible.
+		probe, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+		release, err = s.lock(probe, in.ID)
+		cancel()
+		if err != nil && (!errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil) {
+			return r, err
+		}
+		r, err = s.load(ctx, in.ID)
+		if err != nil {
+			return r, err
+		}
 	}
 	r.CodexAssessment = in.CodexAssessment
 	r.Artifacts.Codex, err = s.artifact(r.ID, "codex-assessment", in.CodexAssessment)
