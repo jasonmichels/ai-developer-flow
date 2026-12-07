@@ -168,7 +168,7 @@ func Probe(ctx context.Context, provider, path string) (Capability, error) {
 		}
 	}
 	c.StructuredOutput = strings.Contains(help.Stdout, "--output-schema") || strings.Contains(help.Stdout, "--json-schema")
-	c.ReadOnly = SandboxAvailable()
+	c.ReadOnly = providerSandboxAvailable(provider, p)
 	c.Supported = len(c.MissingFlags) == 0 && c.ReadOnly
 	c.Authenticated, c.AuthDetail = probeAuth(ctx, provider, p)
 	if !c.Supported {
@@ -275,13 +275,13 @@ func (r *Runner) Run(ctx context.Context, req Request) (result Result, returnedE
 		}
 		runEnv = append(runEnv, "CODEX_HOME="+privateHome)
 	}
-	proxy, err := startProviderProxy(req.Provider)
+	proxy, err := startSandboxProxy(req.Provider)
 	if err != nil {
 		return result, err
 	}
 	defer proxy.Close()
 	runEnv = append(runEnv, proxy.environment()...)
-	command, wrapped, enforcement, err := sandboxCommand(cap.Path, args, cwd, scratch, readOnly, req.Provider, proxy.address)
+	command, wrapped, enforcement, err := sandboxCommand(cap.Path, args, cwd, scratch, readOnly, req.Provider, proxy.sandboxAddresses()...)
 	if err != nil {
 		return result, err
 	}
@@ -342,9 +342,9 @@ func buildArgs(req Request, cwd, scratch string, readOnly bool) ([]string, strin
 	if !readOnly {
 		tools += ",Edit,Write,Bash"
 	}
-	// The mandatory whole-process Seatbelt is the filesystem/network sandbox.
-	// macOS refuses nested Seatbelt initialization, so disable only the inner
-	// shell wrapper; tool permissions remain dontAsk with an explicit allowlist.
+	// The runner's macOS Seatbelt or Linux Bubblewrap policy applies to the
+	// whole process. Disable Claude's nested shell sandbox (unsupported under
+	// Seatbelt); keep dontAsk and the explicit tool allowlist.
 	settings := `{"disableAllHooks":true,"sandbox":{"enabled":false,"allowUnsandboxedCommands":false}}`
 	args := []string{"--print", "--output-format", "json", "--restricted", "--safe-mode", "--no-chrome", "--disable-slash-commands", "--no-session-persistence", "--permission-mode", "dontAsk", "--permission-prompts", "none", "--tools", tools, "--allowedTools", tools, "--disallowedTools", "mcp__*", "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`, "--setting-sources", "", "--settings", settings}
 	if req.Model != "" {

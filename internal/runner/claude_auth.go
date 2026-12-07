@@ -17,21 +17,19 @@ import (
 
 const claudeCredentialLimit = 64 << 10
 
-// claudeCredentialEnv relays only the selected provider's access token. Native
-// macOS Keychain APIs require read access to the whole login database; granting
-// that to a reviewer would defeat the provider-specific credential boundary.
-// The host instead reads the exact Claude item, without changing it, and gives
-// the child the documented OAuth access-token environment variable. It never
-// forwards a refresh token, changes process-wide environment, or writes auth.
+// Read the selected user's native Claude login on the host and relay only the
+// OAuth access token. The reviewer does not need the original credential store.
 func claudeCredentialEnv(ctx context.Context) ([]string, error) {
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
 		return nil, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
 	}
-	return claudeCredentialEnvFrom(ctx, os.Getenv, home, readClaudeKeychain, time.Now())
+	return claudeCredentialEnvFrom(ctx, os.Getenv, home, func(ctx context.Context) ([]byte, error) {
+		return readNativeClaudeLogin(ctx, home)
+	}, time.Now())
 }
 
 func claudeCredentialEnvFrom(ctx context.Context, getenv func(string) string, home string, lookup func(context.Context) ([]byte, error), now time.Time) ([]string, error) {
@@ -39,7 +37,7 @@ func claudeCredentialEnvFrom(ctx context.Context, getenv func(string) string, ho
 		return nil, nil // Explicit native authentication already passes through.
 	}
 	if custom := getenv("CLAUDE_CONFIG_DIR"); custom != "" && filepath.Clean(custom) != filepath.Join(home, ".claude") {
-		return nil, errors.New("sandboxed Claude review cannot resolve the Keychain namespace for custom CLAUDE_CONFIG_DIR; use an explicitly configured CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, or the default local Claude profile")
+		return nil, errors.New("sandboxed Claude review cannot use a custom CLAUDE_CONFIG_DIR; use an explicitly configured CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, or the default local Claude profile")
 	}
 	raw, err := lookup(ctx)
 	defer clear(raw)
@@ -47,7 +45,7 @@ func claudeCredentialEnvFrom(ctx context.Context, getenv func(string) string, ho
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, errors.New("could not read the local Claude Code login from Keychain; open Claude Code and sign in normally, then explicitly retry the review")
+		return nil, errors.New("could not read the local Claude Code login; open Claude Code and sign in normally, then explicitly retry the review")
 	}
 	if len(raw) == 0 || len(raw) > claudeCredentialLimit {
 		return nil, errors.New("local Claude Code credential is missing or oversized; sign in again through Claude Code")

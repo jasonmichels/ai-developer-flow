@@ -275,6 +275,9 @@ func TestSeatbeltBlocksNetworkBypass(t *testing.T) {
 }
 
 func TestRealCLIsStartUnderSandbox(t *testing.T) {
+	if !SandboxAvailable() {
+		t.Skip("full Codex and Claude dashboard sandbox required")
+	}
 	if os.Getenv("ENGINEERING_TEST_INSTALLED_CLIS") != "1" {
 		t.Skip("opt-in installed CLI smoke check")
 	}

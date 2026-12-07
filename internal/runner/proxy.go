@@ -6,18 +6,24 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
 )
 
-// providerProxy is an ephemeral CONNECT-only tunnel. Seatbelt permits the
+const guestProxyAddress = "127.0.0.1:3128"
+
+// providerProxy is an ephemeral CONNECT-only tunnel. The sandbox permits the
 // child to connect only here, and this server permits only its provider's TLS
 // endpoints. No request bodies, headers, tokens, or TLS contents are logged.
 type providerProxy struct {
 	address     string
 	server      *http.Server
 	listener    net.Listener
+	socketDir   string
 	allowed     map[string]bool
 	mu          sync.Mutex
 	connections map[net.Conn]bool
@@ -25,17 +31,52 @@ type providerProxy struct {
 }
 
 func startProviderProxy(provider string) (*providerProxy, error) {
-	hosts := []string{"api.openai.com", "chatgpt.com", "auth.openai.com"}
-	if provider == "claude" {
-		hosts = []string{"api.anthropic.com", "claude.ai", "platform.claude.com", "console.anthropic.com"}
-	} else if provider != "codex" {
-		return nil, errors.New("unsupported provider proxy")
-	}
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
 	}
-	p := &providerProxy{address: l.Addr().String(), listener: l, allowed: map[string]bool{}, connections: map[net.Conn]bool{}}
+	return serveProviderProxy(provider, l, l.Addr().String(), "")
+}
+
+func startSandboxProxy(provider string) (*providerProxy, error) {
+	if runtime.GOOS != "linux" {
+		return startProviderProxy(provider)
+	}
+	// A short, owner-only directory avoids the Linux sockaddr_un path limit,
+	// even when the configured data directory has a long absolute name.
+	dir, err := os.MkdirTemp("/tmp", "engineer-proxy-")
+	if err != nil {
+		return nil, err
+	}
+	l, err := net.Listen("unix", filepath.Join(dir, "endpoint"))
+	if err != nil {
+		_ = os.Remove(dir)
+		return nil, err
+	}
+	return serveProviderProxy(provider, l, guestProxyAddress, dir)
+}
+
+// The first address is the TCP endpoint seen by the child. On Linux the host
+// socket is mounted individually into a fresh, loopback-only network namespace.
+func (p *providerProxy) sandboxAddresses() []string {
+	if p.socketDir != "" {
+		return []string{p.address, p.listener.Addr().String()}
+	}
+	return []string{p.address}
+}
+
+func serveProviderProxy(provider string, l net.Listener, address, socketDir string) (*providerProxy, error) {
+	hosts := []string{"api.openai.com", "chatgpt.com", "auth.openai.com"}
+	if provider == "claude" {
+		hosts = []string{"api.anthropic.com", "claude.ai", "platform.claude.com", "console.anthropic.com"}
+	} else if provider != "codex" {
+		_ = l.Close()
+		if socketDir != "" {
+			_ = os.Remove(socketDir)
+		}
+		return nil, errors.New("unsupported provider proxy")
+	}
+	p := &providerProxy{address: address, listener: l, socketDir: socketDir, allowed: map[string]bool{}, connections: map[net.Conn]bool{}}
 	for _, h := range hosts {
 		p.allowed[h] = true
 	}
@@ -49,6 +90,11 @@ func (p *providerProxy) environment() []string {
 }
 func (p *providerProxy) Close() {
 	_ = p.server.Close()
+	// Close explicitly even if Serve has not yet scheduled its first accept.
+	_ = p.listener.Close()
+	if p.socketDir != "" {
+		_ = os.Remove(p.socketDir)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.closed = true

@@ -18,16 +18,25 @@ import (
 	"time"
 
 	"developeragent/internal/demo"
+	"developeragent/internal/runner"
 	"developeragent/internal/store"
 	"developeragent/internal/web"
 	"developeragent/internal/workflow"
 )
 
 func main() {
-	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "engineer:", workflow.Redact(err.Error()))
-		os.Exit(1)
+	var err error
+	code := 0
+	if len(os.Args) > 1 && os.Args[1] == "sandbox-proxy-exec" {
+		code, err = runner.RunSandboxProxyExec(os.Args[2:])
+	} else {
+		err = run()
 	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "engineer:", workflow.Redact(err.Error()))
+		code = 1
+	}
+	os.Exit(code)
 }
 func run() error {
 	command := "serve"
