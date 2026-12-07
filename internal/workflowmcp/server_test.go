@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +91,18 @@ func call[Output any](t *testing.T, ctx context.Context, c *mcp.ClientSession, n
 
 func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
 	data, project := t.TempDir(), t.TempDir()
+	referenceNote := filepath.Join(t.TempDir(), "reference-note.txt")
+	if err := os.WriteFile(referenceNote, []byte("original user file\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	clientPath, clientReference := project, referenceNote
+	if runtime.GOOS == "linux" {
+		t.Setenv("WSL_DISTRO_NAME", "Fixture")
+		windowsPath := func(path string) string {
+			return "\\\\wsl.localhost\\Fixture" + strings.ReplaceAll(path, "/", "\\")
+		}
+		clientPath, clientReference = windowsPath(project), windowsPath(referenceNote)
+	}
 	t.Cleanup(func() {
 		_ = filepath.WalkDir(data, func(path string, d fs.DirEntry, err error) error {
 			if err == nil && d.IsDir() {
@@ -163,12 +176,12 @@ func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
 			t.Fatalf("missing %s", name)
 		}
 	}
-	original := call[requirements.Record](t, ctx, client, "requirements_begin", requirements.BeginInput{Context: "Keep the user note intact.", RepositoryPath: project})
+	original := call[requirements.Record](t, ctx, client, "requirements_begin", requirements.BeginInput{Context: "Keep the user note intact.", RepositoryPath: clientPath})
 	saved := call[workflowcatalog.Intent](t, ctx, client, "workflow_record_intent", workflowcatalog.RecordIntentInput{
-		RequirementsID: original.ID, RequirementsRevision: original.Revision, RepositoryPath: project, RequestID: "configure-note",
+		RequirementsID: original.ID, RequirementsRevision: original.Revision, RepositoryPath: clientPath, RequestID: "configure-note",
 		Action: "configure", Title: "Preserve the note", StopAfter: "requirements", UserInstruction: "Review the note requirements.",
 	})
-	page := call[workflowcatalog.Page](t, ctx, client, "workflow_find", workflowcatalog.FindInput{RepositoryPath: project, Query: "preserve"})
+	page := call[workflowcatalog.Page](t, ctx, client, "workflow_find", workflowcatalog.FindInput{RepositoryPath: clientPath, Query: "preserve"})
 	if len(page.Tasks) != 1 || page.Tasks[0].Requirements.ID != original.ID || saved.Revision == 0 {
 		t.Fatalf("saved task not discoverable: %+v", page)
 	}
@@ -225,7 +238,7 @@ func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
 		t.Fatalf("fresh connection did not find the paused plan: %+v", page)
 	}
 	checkpoint := call[workflowcatalog.Intent](t, ctx, resumed, "workflow_status", workflowcatalog.StatusInput{
-		RequirementsID: page.Tasks[0].Requirements.ID, RepositoryPath: project,
+		RequirementsID: page.Tasks[0].Requirements.ID, RepositoryPath: clientPath,
 	})
 	authorized := call[workflowcatalog.Intent](t, ctx, resumed, "workflow_record_intent", workflowcatalog.RecordIntentInput{
 		RequirementsID: checkpoint.RequirementsID, RequirementsRevision: checkpoint.RequirementsRevision, RepositoryPath: project,
@@ -238,13 +251,24 @@ func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
 	if currentPlan.Status != "agreed" || currentPlan.Used != 1 {
 		t.Fatalf("resume changed plan status or budget: %s/%d", currentPlan.Status, currentPlan.Used)
 	}
-	started := call[implementation.Record](t, ctx, resumed, "impl_begin", implementation.BeginInput{
+	begin := implementation.BeginInput{
 		RequirementsID: checkpoint.RequirementsID, PlanID: currentPlan.ID, InputHash: input, RequestID: "implement-note",
 		UserInstruction: authorized.ImplementationInstruction, Checks: []implementation.CheckSpec{{
 			ID: "note-bytes", Requirements: []string{"R1"}, PlanReference: "R1 in the plan", Required: true,
-			Method: "Compare captured and live note bytes.", InputScope: "source", Assumptions: "The local workspace note is the only check input.",
+			Method: "Compare workspace and reference note bytes.", CWD: clientPath,
+			InputScope: "files", InputFiles: []string{"note.txt", clientReference}, Assumptions: "The reference note is stored outside the project.",
 		}},
-	})
+	}
+	started := call[implementation.Record](t, ctx, resumed, "impl_begin", begin)
+	begin.Checks[0].CWD = project
+	begin.Checks[0].InputFiles[1] = referenceNote
+	replayed := call[implementation.Record](t, ctx, resumed, "impl_begin", begin)
+	if replayed.ID != started.ID || started.Checks[0].CWD != project {
+		t.Fatal("equivalent client and host paths must identify the same check and implementation")
+	}
+	if files := started.Checks[0].InputFiles; len(files) != 2 || files[0] != "note.txt" || files[1] != referenceNote {
+		t.Fatalf("unexpected check input paths: %v", files)
+	}
 	if started.Contract.Plan.InputHash != input || started.UserInstruction != userGrant || started.Used != 0 {
 		t.Fatalf("implementation failed to bind the saved plan and grant: %+v", started)
 	}

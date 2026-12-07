@@ -50,7 +50,7 @@ func sensitiveCheckInput(path string) bool {
 	for _, component := range strings.Split(filepath.ToSlash(path), "/") {
 		name := strings.ToLower(component)
 		switch name {
-		case ".aws", ".ssh", ".gnupg", ".kube", ".npmrc", ".pypirc", ".netrc", "credentials", "credentials.json", "tokens.json", "token", "secrets", "secrets.json", "secrets.yaml", "secrets.yml", "id_rsa", "id_ed25519", "keychains":
+		case ".aws", ".ssh", ".gnupg", ".kube", ".npmrc", ".pypirc", ".netrc", "credentials", "credentials.json", ".credentials.json", "tokens.json", "token", "secrets", "secrets.json", "secrets.yaml", "secrets.yml", "id_rsa", "id_ed25519", "keychains":
 			return true
 		}
 		if name == ".env" || strings.HasPrefix(name, ".env.") || strings.HasSuffix(name, ".pem") || strings.HasSuffix(name, ".key") || strings.HasSuffix(name, ".keychain") || strings.HasSuffix(name, ".keychain-db") {

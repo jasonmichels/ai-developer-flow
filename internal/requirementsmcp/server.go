@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"developeragent/internal/mcppath"
 	"developeragent/internal/requirements"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -74,6 +75,11 @@ func add[In any](s *mcp.Server, name, description string, readOnly, idempotent, 
 	mcp.AddTool(s, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{
 		ReadOnlyHint: readOnly, IdempotentHint: idempotent, DestructiveHint: &destructive, OpenWorldHint: &external,
 	}}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+		if begin, ok := any(&in).(*requirements.BeginInput); ok {
+			if err := mcppath.Normalize(ctx, &begin.RepositoryPath); err != nil {
+				return nil, nil, err
+			}
+		}
 		record, err := handler(ctx, in)
 		if err != nil {
 			return nil, nil, err

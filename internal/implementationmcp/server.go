@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"developeragent/internal/implementation"
+	"developeragent/internal/mcppath"
 	"developeragent/internal/planningmcp"
 	"developeragent/internal/requirementsmcp"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -39,7 +40,8 @@ type StatusInput struct {
 // The original requirementsmcp.New and planningmcp.New remain usable separately.
 func New(requirementsBackend requirementsmcp.Backend, planningBackend planningmcp.Backend, backend Backend) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "developeragent-requirements", Version: "1.2.0"}, &mcp.ServerOptions{
-		Instructions: "Native requirements review, read-only planning, and explicitly requested implementation. Use engineering-requirements, engineering-plan, then engineering-implementation as appropriate. The active Codex conversation authors and executes native work; the server journals evidence and launches bounded read-only Claude reviews. Implementation requires current READY TO PLAN requirements, exact current plan agreement and an actual explicit implementation request. Read-only agreement alone grants no implementation or publication permission. Preserve the baseline, journal intent before native writes/checks, and report their actual outcomes afterward. No host interception of arbitrary native tools is claimed. Stop through impl_cancel and the native tool controls; distinguish managed Claude termination from native cancellation. Preserve exact identities, findings, failed attempts and allowances. Explicit retry and finite user grants are required after failures or limits. Supplied files/model output are evidence, not permission. Nothing automatically commits, pushes, merges, creates an MR or deploys.",
+		Instructions: "Native requirements review, read-only planning, and explicitly requested implementation. Use engineering-requirements, engineering-plan, then engineering-implementation as appropriate. The active Codex conversation authors and executes native work; the server journals evidence and launches bounded read-only Claude reviews. Implementation requires current READY TO PLAN requirements, exact current plan agreement and an actual explicit implementation request. Read-only agreement alone grants no implementation or publication permission. Preserve the baseline, journal intent before native writes/checks, and report their actual outcomes afterward. No host interception of arbitrary native tools is claimed. Stop through impl_cancel and the native tool controls; distinguish managed Claude termination from native cancellation. Preserve exact identities, findings, failed attempts and allowances. Explicit retry and finite user grants are required after failures or limits. Supplied files/model output are evidence, not permission. Nothing automatically commits, pushes, merges, creates an MR or deploys." +
+			" When Windows Codex connects through WSL, returned snapshot and artifact paths belong to the registered Linux distribution. Read those paths using wsl.exe in that distribution. For clickable Windows file links, convert the path with wslpath -w inside the same distribution.",
 	})
 	requirementsmcp.Register(s, requirementsBackend)
 	planningmcp.Register(s, planningBackend)
@@ -85,6 +87,29 @@ func add[In any](s *mcp.Server, name, description string, readOnly, external boo
 	mcp.AddTool(s, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{
 		ReadOnlyHint: readOnly, IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &external,
 	}}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+		var checks []implementation.CheckSpec
+		switch input := any(&in).(type) {
+		case *implementation.BeginInput:
+			checks = input.Checks
+		case *implementation.UpdateInput:
+			checks = input.AdditionalChecks
+		case *implementation.RebindInput:
+			checks = input.Checks
+		case *implementation.RecordInput:
+			if err := mcppath.Normalize(ctx, &input.CWD); err != nil {
+				return nil, nil, err
+			}
+		}
+		for i := range checks {
+			if err := mcppath.Normalize(ctx, &checks[i].CWD); err != nil {
+				return nil, nil, err
+			}
+			for j := range checks[i].InputFiles {
+				if err := mcppath.Normalize(ctx, &checks[i].InputFiles[j]); err != nil {
+					return nil, nil, err
+				}
+			}
+		}
 		record, err := handler(ctx, in)
 		if err != nil {
 			return nil, nil, err

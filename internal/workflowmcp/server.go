@@ -9,6 +9,7 @@ import (
 
 	"developeragent/internal/consultation"
 	"developeragent/internal/implementationmcp"
+	"developeragent/internal/mcppath"
 	"developeragent/internal/planningmcp"
 	"developeragent/internal/requirementsmcp"
 	"developeragent/internal/workflowcatalog"
@@ -78,6 +79,22 @@ func add[In, Out any](s *mcp.Server, name, description string, readOnly, externa
 	mcp.AddTool(s, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{
 		ReadOnlyHint: readOnly, IdempotentHint: true, DestructiveHint: &destructive, OpenWorldHint: &external,
 	}}, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+		var project *string
+		switch input := any(&in).(type) {
+		case *consultation.StartInput:
+			project = &input.WorkspacePath
+		case *workflowcatalog.FindInput:
+			project = &input.RepositoryPath
+		case *workflowcatalog.StatusInput:
+			project = &input.RepositoryPath
+		case *workflowcatalog.RecordIntentInput:
+			project = &input.RepositoryPath
+		}
+		if project != nil {
+			if err := mcppath.Normalize(ctx, project); err != nil {
+				return nil, nil, err
+			}
+		}
 		result, err := handler(ctx, in)
 		if err != nil {
 			return nil, nil, err

@@ -88,7 +88,7 @@ func TestCheckApplicabilityBindsExecutableMode(t *testing.T) {
 
 func TestCheckApplicabilityRejectsCredentialsAndNonregularFiles(t *testing.T) {
 	root := t.TempDir()
-	for _, name := range []string{".env", "credentials.json", "private.key", "secrets.yaml"} {
+	for _, name := range []string{".env", "credentials.json", ".claude/.credentials.json", "private.key", "secrets.yaml"} {
 		if err := validateCheckInputs(CheckSpec{InputScope: "files", InputFiles: []string{name}}); err == nil {
 			t.Fatalf("credential path %s accepted", name)
 		}
