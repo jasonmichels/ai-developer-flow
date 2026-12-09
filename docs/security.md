@@ -27,7 +27,7 @@ Configured check commands are a human trust decision. An executable allowlist is
 
 ## Process and filesystem isolation
 
-Automated provider execution uses argument arrays, explicit working directories, timeouts, cancellation, bounded output, and an environment allowlist. Installed help is checked for required flags. Unsupported provider versions or missing OS isolation stop the run; the application does not substitute an unrestricted command.
+The default isolated runner uses argument arrays, explicit working directories, timeouts, cancellation, bounded output, and an environment allowlist. Installed help is checked for required flags. Unsupported provider versions or missing OS isolation stop the run; the application does not substitute an unrestricted command.
 
 On macOS, `/usr/bin/sandbox-exec` applies a Seatbelt profile to the CLI process and its descendants. Read-only roles can read the selected snapshot and necessary system/tool resources, and write only scratch state. Implementation/check roles additionally write their per-run staging copy. No provider or child gets a write grant for the published task worktree. Git metadata and agent/runtime configuration are excluded from allowed writes. Source copies omit Git/agent configuration, sensitive paths, and ignored files and reject unsafe filesystem entries; read-only file permissions are additional protection, not the sole enforcement mechanism.
 
@@ -80,3 +80,7 @@ Consultation sends the question and chosen evidence to the same restricted Claud
 ## Reporting a problem
 
 Cancel the affected task, stop the server if isolation is in doubt, retain the relevant task/run IDs and redacted artifacts, and inspect the candidate worktree before retry. Do not publish provider credentials, the login token, or an unreviewed database backup with a report. See the [runbook](runbook.md) for restart, uncertain GitLab operations, backup, and cleanup.
+
+## Normal-profile paired reviews
+
+A user can explicitly enable Claude Code and Antigravity together for a trusted project. The native Codex requirements, plan and code reviews for that project launch both vendor programs in the actual directory, using the normal user environment and vendor permissions. The default isolated runner described above continues to serve other projects and entry points. The paired runner does not filter tools, replace the home directory, supply credentials, force a network proxy, or approve vendor permission requests. An installed vendor can read or change anything the user's configuration and OS allow, including files outside the project. Enable this only for projects whose data may be sent to both services. The companion does not commit or publish as part of review. The pre- and post-review comparison covers captured files. It cannot detect edits reverted between samples or establish changes to ignored or external files, services, agent settings or workflow databases. A reviewer with the same operating-system user can alter the companion’s metadata. Review instructions do not enforce a security boundary. See [paired review setup](engineering-workflow.md#ask-claude-code-and-gemini-neon-high-together).

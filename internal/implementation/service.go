@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/runner"
 	"developeragent/internal/workspace"
 	"developeragent/skills"
@@ -265,6 +266,7 @@ func (s *Service) Status(ctx context.Context, id string) (Record, error) {
 }
 func (s *Service) Cancel(ctx context.Context, id string) (Record, error) {
 	return s.edit(ctx, id, func(r *Record) error {
+		r.cancelAdvisories = pairedreview.StageCanceledReason
 		r.Control = "canceled"
 		r.RetryAllowed = false
 		r.CodexEndorsed = ""
@@ -362,6 +364,7 @@ func (s *Service) Rebind(ctx context.Context, in RebindInput) (Record, error) {
 		if e = s.plans.ValidateImplementationContract(ctx, c); e != nil {
 			return e
 		}
+		r.cancelAdvisories = pairedreview.SupersededReason
 		r.Contract = c
 		r.Checks = in.Checks
 		r.Epochs = append(r.Epochs, ContractEpoch{c, in.UserInstruction, in.Checks, time.Now().UTC()})

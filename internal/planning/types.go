@@ -130,6 +130,8 @@ type Command struct {
 	Hash      string `json:"hash"`
 }
 type Record struct {
+	// Consumed in the accepting save; never serialized into the formal record.
+	cancelAdvisories    string
 	ID                  string              `json:"id"`
 	Revision            int64               `json:"revision"`
 	Status              string              `json:"status"`

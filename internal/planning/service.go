@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/workspace"
 	"developeragent/skills"
 )
@@ -249,6 +250,9 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 		if err = unrelated(ctx, r.Snapshot, snap, in.UnrelatedChanges); err != nil {
 			return r, err
 		}
+		if snap.Hash != r.Snapshot.Hash {
+			r.cancelAdvisories = pairedreview.SupersededReason
+		}
 		r.Observations = append(r.Observations, SourceObservation{Snapshot: snap, Reasons: in.UnrelatedChanges, At: time.Now().UTC()})
 		r.Snapshot = snap
 		r.Error = ""
@@ -267,6 +271,9 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 			v.Artifact, err = s.artifact(r.ID, "plan", in.Plan)
 			if err != nil {
 				return r, err
+			}
+			if previous != nil && (v.InputHash != previous.InputHash || r.Snapshot.Hash != snap.Hash) {
+				r.cancelAdvisories = pairedreview.SupersededReason
 			}
 			r.Versions = append(r.Versions, v)
 			r.Requirements = ref
@@ -297,6 +304,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 
 func (s *Service) Cancel(ctx context.Context, id string) (Record, error) {
 	return s.edit(ctx, id, func(r *Record) error {
+		r.cancelAdvisories = pairedreview.StageCanceledReason
 		r.eventOperation = "cancel"
 		if r.Status == "agreed" || r.Status == "overridden" {
 			return nil

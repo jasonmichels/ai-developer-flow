@@ -36,3 +36,7 @@ Finish in this conversation with the reconciled requirements, consequential diff
 - Clarifications or changed requirements create a new immutable input revision: call `requirements_begin` with `previous_id`, the updated full context, and the repository path if needed. Retain the original wording plus clearly attributed user answers. Do not silently reuse earlier reports for changed input.
 - A canceled, failed, or interrupted review can be rerun only when the user asks, by starting a new revision. Retain completed evidence from earlier revisions.
 - If the MCP tools or shared skill are unavailable, explain the missing setup and the `engineer setup --user` command. Do not substitute a simulated Claude review or claim a cross-review occurred.
+
+## Paired project reviews
+
+After the formal review starts or completes, look up the parallel advisory with `neon_status` using stage `requirements`, the stage record ID and the accepted attempt number. If pending, a bounded wait is available. Report Neon’s findings, skip, failure or pending status separately. Do not hold up a formal transition, spend a Claude attempt, or run another model to obtain a Neon result. An unconfigured or historical record need not be announced. In an enabled project both native CLIs use the actual checkout with the user’s ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. The provider may have access beyond the captured files.

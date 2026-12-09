@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/runner"
 	"developeragent/internal/workspace"
 )
@@ -45,7 +46,19 @@ func parseAssessment(raw string) (*Assessment, error) {
 	return &a, nil
 }
 
-func (s *Service) run(r Record, release func()) {
+func (s *Service) verifyLiveSource(ctx context.Context, r Record) error {
+	live, err := s.work.RequirementsSnapshot(ctx, r.RepositoryPath)
+	if err != nil {
+		return fmt.Errorf("verify live project source: %w", err)
+	}
+	defer workspace.RemoveSnapshot(live.Path)
+	if live.Hash != r.Snapshot.Hash {
+		return errors.New("project source changed since the requirements input was captured")
+	}
+	return nil
+}
+
+func (s *Service) run(r Record, ticket *pairedreview.Ticket, release func()) {
 	defer s.wg.Done()
 	defer release()
 	ctx, cancel := context.WithTimeout(s.ctx, 15*time.Minute)
@@ -74,22 +87,55 @@ func (s *Service) run(r Record, release func()) {
 	defer func() { close(monitorDone); <-monitorStopped }()
 	var result runner.Result
 	var assessment *Assessment
-	prompt, err := s.prompt(r)
+	prompt, err := s.prompt(r, ticket != nil)
 	if err == nil {
 		err = workspace.VerifyRequirementsSnapshot(ctx, r.Snapshot)
 	}
+	project := ""
+	if ticket != nil && err == nil {
+		project = r.RepositoryPath
+		err = s.verifyLiveSource(ctx, r)
+	}
+	if err != nil {
+		s.paired.RejectLaunch(s.ctx, ticket, err, "Requirements review input validation failed.")
+	}
 	if err == nil {
-		result, err = s.reviewer.Run(ctx, runner.Request{
-			Provider: "claude", Role: "requirements-review", ReadOnly: true,
-			CWD: r.Snapshot.Path, Prompt: prompt, Schema: assessmentSchema,
-			Timeout: 15 * time.Minute, OutputLimit: runner.DefaultOutputLimit,
+		beforeStart, fallback := s.paired.GuardLaunch(s.ctx, ticket, prompt, r.Snapshot.Path, func() (func(), error) {
+			lease, e := s.lockState(ctx, r.ID)
+			if e != nil {
+				return nil, e
+			}
+			latest, e := s.load(ctx, r.ID)
+			if e == nil && (latest.Status != "running" || latest.SupersededBy != "") {
+				e = context.Canceled
+			}
+			if e == nil {
+				e = workspace.VerifyRequirementsSnapshot(ctx, r.Snapshot)
+			}
+			if e == nil && ticket != nil {
+				e = s.verifyLiveSource(ctx, r)
+			}
+			if e != nil {
+				lease()
+				return nil, e
+			}
+			return pairedreview.HoldUntilStart(ctx, &s.mu, lease)
 		})
+		result, err = s.reviewer.Run(ctx, runner.Request{
+			Provider: "claude", Role: "requirements-review", ReadOnly: ticket == nil, NormalProject: project,
+			CWD: r.Snapshot.Path, Prompt: prompt, Schema: assessmentSchema,
+			Timeout: 15 * time.Minute, OutputLimit: runner.DefaultOutputLimit, BeforeStart: beforeStart,
+		})
+		fallback()
 	}
 	if err == nil && (!result.Completed || result.ExitCode != 0 || result.TimedOut || result.Canceled || result.Truncated) {
 		err = errors.New("Claude run did not complete successfully; independent review is incomplete")
 	}
 	if err == nil {
 		err = workspace.VerifyRequirementsSnapshot(ctx, r.Snapshot)
+	}
+	if ticket != nil && err == nil {
+		err = s.verifyLiveSource(ctx, r)
 	}
 	if err == nil {
 		assessment, err = parseAssessment(result.Output)
@@ -115,6 +161,9 @@ func (s *Service) finish(id string, result runner.Result, a *Assessment, runErr 
 			StartedAt: result.StartedAt, Duration: result.Duration, ExitCode: result.ExitCode,
 			Completed: result.Completed, TimedOut: result.TimedOut, Canceled: result.Canceled,
 			Truncated: result.Truncated, Enforcement: result.Enforcement,
+		}
+		if result.Enforcement == runner.NormalUserPermissions {
+			r.Run.SourceCoverage = runner.NormalSourceCoverage
 		}
 		if r.Status == "running" {
 			if s.ctx.Err() != nil {

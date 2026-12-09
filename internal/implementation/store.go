@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"developeragent/internal/evidence"
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/workspace"
 	_ "modernc.org/sqlite"
 )
@@ -24,6 +25,7 @@ var ErrConflict = errors.New("implementation state changed; read its latest stat
 var errReplay = errors.New("duplicate submission")
 
 type Service struct {
+	paired   *pairedreview.Manager
 	db       *sql.DB
 	data     string
 	reviewer Reviewer
@@ -83,6 +85,13 @@ func Open(data string, reviewer Reviewer, plans PlanReader) (*Service, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Service{db: db, data: root, reviewer: reviewer, plans: plans, work: workspace.New(root), ctx: ctx, cancel: cancel}, nil
 }
+
+// SetPairedReviews attaches the optional project reviewer during service setup.
+func (s *Service) SetPairedReviews(m *pairedreview.Manager) error {
+	s.paired = m
+	return m.Register("implementation", s.db)
+}
+
 func (s *Service) Close() error {
 	s.mu.Lock()
 	if s.closed {
@@ -252,7 +261,12 @@ func (s *Service) save(ctx context.Context, r *Record, create bool) error {
 	if _, err = tx.ExecContext(ctx, "INSERT INTO implementation_history VALUES(?,?,?)", r.ID, r.Revision, b); err != nil {
 		return err
 	}
-	return tx.Commit()
+	pairedreview.Reserve(ctx, tx)
+	if r.cancelAdvisories != "" {
+		ctx = pairedreview.WithCancellation(ctx, "implementation", r.ID, len(r.Attempts), r.cancelAdvisories)
+		r.cancelAdvisories = ""
+	}
+	return s.paired.CommitWithCancellation(ctx, tx, s.db)
 }
 func (s *Service) edit(ctx context.Context, id string, fn func(*Record) error) (Record, error) {
 	var r Record

@@ -40,15 +40,17 @@ type Config struct {
 type Runner struct{ config Config }
 
 type Request struct {
-	Provider    string          `json:"provider"`
-	Role        string          `json:"role"`
-	ReadOnly    bool            `json:"read_only"`
-	CWD         string          `json:"cwd"`
-	Prompt      string          `json:"-"`
-	Schema      json.RawMessage `json:"-"`
-	Timeout     time.Duration   `json:"timeout"`
-	OutputLimit int             `json:"output_limit"`
-	Model       string          `json:"model,omitempty"`
+	// NormalProject is set only by the enabled native paired-review workflow.
+	NormalProject string          `json:"-"`
+	Provider      string          `json:"provider"`
+	Role          string          `json:"role"`
+	ReadOnly      bool            `json:"read_only"`
+	CWD           string          `json:"cwd"`
+	Prompt        string          `json:"-"`
+	Schema        json.RawMessage `json:"-"`
+	Timeout       time.Duration   `json:"timeout"`
+	OutputLimit   int             `json:"output_limit"`
+	Model         string          `json:"model,omitempty"`
 	// BeforeStart may hold an authorization lock across the actual process
 	// start. The returned release function runs after Start returns, including
 	// errors, and before OnStarted. A callback error prevents any launch.
@@ -245,6 +247,9 @@ func (r *Runner) Run(ctx context.Context, req Request) (result Result, returnedE
 	cwd, err := validatedDir(req.CWD)
 	if err != nil {
 		return result, err
+	}
+	if req.NormalProject != "" {
+		return r.runNormalClaude(ctx, req, cwd)
 	}
 	cap, err := r.Probe(ctx, req.Provider)
 	if err != nil {
@@ -570,7 +575,7 @@ var secretPatterns = []*regexp.Regexp{
 }
 
 func Redact(s string) string {
-	for _, key := range []string{"OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GITLAB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"} {
+	for _, key := range []string{"OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GITLAB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "GEMINI_API_KEY", "GOOGLE_API_KEY"} {
 		if v := os.Getenv(key); len(v) >= 8 {
 			s = strings.ReplaceAll(s, v, "[REDACTED]")
 		}
@@ -656,6 +661,11 @@ func startProcess(cmd *exec.Cmd, beforeStart func() (func(), error)) error {
 }
 
 func runProcessEnvStarted(parent context.Context, path string, args []string, cwd, input string, timeout time.Duration, limit int, provider string, extraEnv []string, beforeStart func() (func(), error), onStarted func() error) (Result, error) {
+	return runProcessWithEnv(parent, path, args, cwd, input, timeout, limit, append(processEnv(provider), extraEnv...), beforeStart, onStarted)
+}
+
+// A nil environment inherits the ordinary installed CLI environment.
+func runProcessWithEnv(parent context.Context, path string, args []string, cwd, input string, timeout time.Duration, limit int, environment []string, beforeStart func() (func(), error), onStarted func() error) (Result, error) {
 	r := Result{StartedAt: time.Now().UTC(), ExitCode: -1, LaunchState: LaunchNotStarted}
 	if timeout <= 0 {
 		timeout = 15 * time.Minute
@@ -668,7 +678,7 @@ func runProcessEnvStarted(parent context.Context, path string, args []string, cw
 	out, errout := &capture{limit: limit, cancel: cancel}, &capture{limit: limit, cancel: cancel}
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = cwd
-	cmd.Env = append(processEnv(provider), extraEnv...)
+	cmd.Env = environment
 	cmd.Stdin = strings.NewReader(input)
 	cmd.Stdout = out
 	cmd.Stderr = errout

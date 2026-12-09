@@ -86,15 +86,16 @@ type Record struct {
 
 // Provenance intentionally excludes raw provider output and credentials.
 type Provenance struct {
-	Provider    string        `json:"provider"`
-	CLIPath     string        `json:"cli_path,omitempty"`
-	Version     string        `json:"version,omitempty"`
-	StartedAt   time.Time     `json:"started_at"`
-	Duration    time.Duration `json:"duration"`
-	ExitCode    int           `json:"exit_code"`
-	Completed   bool          `json:"completed"`
-	TimedOut    bool          `json:"timed_out"`
-	Canceled    bool          `json:"canceled"`
-	Truncated   bool          `json:"truncated"`
-	Enforcement string        `json:"enforcement,omitempty"`
+	Provider       string        `json:"provider"`
+	CLIPath        string        `json:"cli_path,omitempty"`
+	Version        string        `json:"version,omitempty"`
+	StartedAt      time.Time     `json:"started_at"`
+	Duration       time.Duration `json:"duration"`
+	ExitCode       int           `json:"exit_code"`
+	Completed      bool          `json:"completed"`
+	TimedOut       bool          `json:"timed_out"`
+	Canceled       bool          `json:"canceled"`
+	Truncated      bool          `json:"truncated"`
+	Enforcement    string        `json:"enforcement,omitempty"`
+	SourceCoverage string        `json:"source_coverage,omitempty"`
 }

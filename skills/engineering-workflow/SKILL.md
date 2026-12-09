@@ -26,3 +26,7 @@ Use the existing `developeragent_requirements` MCP server. This conversation own
 ## Pause and take over
 
 When the user asks to pause, stop scheduling work, record `pause` and use the current stage's cancel tool when work is active. At the agreed-plan checkpoint, the coordination pause alone preserves the agreement and grant for later verification and resume. Separately stop known native tools through their available controls and report the observed outcome. Record `revoke` if the user withdraws approval. Preserve completed evidence, budgets and original work. If tools or a prerequisite are unavailable, return the specific blocker and the last saved state.
+
+## Paired project reviews
+
+At the three automatic review checkpoints, show the separate Neon High advisory from `neon_status` when present. Pass the stage record ID and the formal attempt number. Surface pending, finished, skipped, failed or interrupted outcomes separately from Claude. A status lookup never starts work and a Neon opinion cannot approve or block a stage. Unconfigured projects and historical records need no notice. In an enabled project both native CLIs use the actual checkout with the user’s ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. The provider may have access beyond the captured files.

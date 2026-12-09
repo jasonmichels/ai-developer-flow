@@ -10,6 +10,7 @@ import (
 	"sort"
 	"time"
 
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/runner"
 	"developeragent/internal/workspace"
 )
@@ -377,6 +378,9 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 		}
 		if e = s.plans.ValidateImplementationContract(ctx, r.Contract); e != nil {
 			return e
+		}
+		if prev := current(*r); prev != nil && prev.InputHash != p.InputHash {
+			r.cancelAdvisories = pairedreview.SupersededReason
 		}
 		r.Candidates = append(r.Candidates, p)
 		invalidate(r)

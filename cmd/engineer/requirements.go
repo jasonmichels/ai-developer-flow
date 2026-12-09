@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"os"
 	"os/user"
@@ -15,6 +16,7 @@ import (
 
 	"developeragent/internal/consultation"
 	"developeragent/internal/implementation"
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/planning"
 	"developeragent/internal/requirements"
 	"developeragent/internal/runner"
@@ -83,7 +85,24 @@ func runMCP(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		return errors.New("usage: engineer mcp [--data directory] [--claude executable] [--check]")
 	}
 	if *check {
-		capability, probeErr := runner.Probe(ctx, "claude", *claude)
+		cwd, e := os.Getwd()
+		if e != nil {
+			return e
+		}
+		enabled, e := pairedreview.Configure(*data, cwd, "status")
+		if e != nil {
+			return e
+		}
+		var capability runner.Capability
+		var probeErr error
+		if enabled {
+			path, e := runner.NormalClaudePath(cwd, *claude)
+			capability = runner.Capability{Provider: "claude", Path: path, Available: e == nil, AuthDetail: "Normal user profile. This local check does not contact a model or verify sign-in."}
+			probeErr = e
+		} else {
+			capability, probeErr = runner.Probe(ctx, "claude", *claude)
+		}
+		neonPath, neonErr := runner.NormalNeonPath(cwd)
 		canonical, skillErr := skills.Read("requirements-review")
 		if skillErr != nil {
 			return skillErr
@@ -112,6 +131,7 @@ func runMCP(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(map[string]any{
+			"paired_reviews_enabled": enabled, "neon": map[string]any{"available": neonErr == nil, "path": neonPath, "model": runner.NeonHighModel},
 			"claude": capability, "skill_hash": hex.EncodeToString(hash[:]), "plan_skill_hash": hex.EncodeToString(planHash[:]), "code_skill_hash": hex.EncodeToString(codeHash[:]),
 			"ask_claude_skill_hash": hex.EncodeToString(askHash[:]), "workflow_skill_hash": hex.EncodeToString(workflowHash[:]),
 			"planning": true, "implementation": true, "consultation": true, "workflow_discovery": true, "model_called": false,
@@ -121,7 +141,7 @@ func runMCP(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		if probeErr != nil {
 			return probeErr
 		}
-		if !capability.Authenticated {
+		if !enabled && !capability.Authenticated {
 			return errors.New("Claude Code is not authenticated in this environment; sign in through its normal local login flow")
 		}
 		return nil
@@ -159,5 +179,21 @@ func runMCP(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	}
 	defer consultations.Close()
 	// Stdout belongs exclusively to MCP. Diagnostics go to stderr in main.
-	return workflowmcp.New(service, plans, implementations, consultations, catalog).Run(ctx, &mcp.StdioTransport{})
+	server := workflowmcp.New(service, plans, implementations, consultations, catalog)
+	paired, openErr := pairedreview.Open(absolute, reviewer.RunNeon)
+	if openErr != nil {
+		fmt.Fprintln(stderr, "Paired review storage unavailable:", runner.Redact(openErr.Error()))
+	}
+	if paired != nil {
+		defer paired.Close()
+		for _, s := range []interface {
+			SetPairedReviews(*pairedreview.Manager) error
+		}{service, plans, implementations} {
+			if e := s.SetPairedReviews(paired); e != nil {
+				fmt.Fprintln(stderr, "Could not register advisory storage:", runner.Redact(e.Error()))
+			}
+		}
+	}
+	workflowmcp.RegisterNeonStatus(server, paired)
+	return server.Run(ctx, &mcp.StdioTransport{})
 }

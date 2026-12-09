@@ -243,6 +243,8 @@ type ContractEpoch struct {
 	At              time.Time         `json:"at"`
 }
 type Record struct {
+	// Consumed in the accepting save; never serialized into the formal record.
+	cancelAdvisories    string
 	ID                  string             `json:"id"`
 	Revision            int64              `json:"revision"`
 	RequirementsRoot    string             `json:"requirements_root"`

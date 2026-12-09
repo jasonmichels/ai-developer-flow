@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/runner"
 	"developeragent/internal/workspace"
 )
@@ -172,6 +173,9 @@ func (s *Service) Intent(ctx context.Context, in IntentInput) (Record, error) {
 			if e != nil {
 				op.InputError = bounded(runner.Redact(e.Error()), 4096)
 			}
+		}
+		if in.Kind == "edit" {
+			r.cancelAdvisories = pairedreview.SupersededReason
 		}
 		r.Operations = append(r.Operations, op)
 		invalidate(r)

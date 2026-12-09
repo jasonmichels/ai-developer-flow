@@ -305,6 +305,44 @@ func TestReviewPreflightAndTamperNeverEndorse(t *testing.T) {
 	}
 }
 
+func TestReviewCanceledBeforeLaunchRetainsAttemptStatus(t *testing.T) {
+	ctx, done := context.WithTimeout(context.Background(), 5*time.Second)
+	defer done()
+	atLaunch, proceed := make(chan struct{}), make(chan struct{})
+	var starts atomic.Int32
+	s, r := reviewFixture(t, reviewTestRunner(func(_ context.Context, req runner.Request) (runner.Result, error) {
+		close(atLaunch)
+		select {
+		case <-proceed:
+		case <-ctx.Done():
+			return runner.Result{LaunchState: runner.LaunchNotStarted}, ctx.Err()
+		}
+		release, err := req.BeforeStart()
+		if err != nil {
+			return runner.Result{LaunchState: runner.LaunchNotStarted}, err
+		}
+		release()
+		starts.Add(1)
+		return runner.Result{LaunchState: runner.LaunchStarted}, errors.New("unexpected launch")
+	}))
+	if _, err := s.Review(ctx, ReviewInput{ID: r.ID, ExpectedRevision: r.Revision, RequestID: "review"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-atLaunch:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if _, err := s.Cancel(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	close(proceed)
+	r = awaitReview(t, s, r.ID)
+	if r.Control != "canceled" || r.Attempts[0].Status != "canceled" || r.Attempts[0].LaunchState != runner.LaunchNotStarted || r.Used != 0 || starts.Load() != 0 {
+		t.Fatalf("wrong history for a review canceled before launch: %+v", r)
+	}
+}
+
 func TestReviewCancelCannotPromoteLateResult(t *testing.T) {
 	started, release := make(chan struct{}), make(chan struct{})
 	s, r := reviewFixture(t, reviewTestRunner(func(ctx context.Context, req runner.Request) (runner.Result, error) {

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"developeragent/internal/evidence"
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/workspace"
 	_ "modernc.org/sqlite"
 )
@@ -23,6 +24,7 @@ import (
 var ErrConflict = errors.New("review changed or was superseded; read its latest status")
 
 type Service struct {
+	paired   *pairedreview.Manager
 	db       *sql.DB
 	data     string
 	reviewer Reviewer
@@ -88,6 +90,12 @@ func Open(dataDir string, reviewer Reviewer) (*Service, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// SetPairedReviews attaches the optional project reviewer during service setup.
+func (s *Service) SetPairedReviews(m *pairedreview.Manager) error {
+	s.paired = m
+	return m.Register("requirements", s.db)
 }
 
 func (s *Service) Close() error {
@@ -158,7 +166,11 @@ func (s *Service) save(ctx context.Context, r *Record) error {
 	if err = saveTx(ctx, tx, r, false); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if r.Status == "canceled" {
+		ctx = pairedreview.WithCancellation(ctx, "requirements", r.ID, 1, pairedreview.StageCanceledReason)
+	}
+	pairedreview.Reserve(ctx, tx)
+	return s.paired.CommitWithCancellation(ctx, tx, s.db)
 }
 
 func digest(text string) string {
@@ -186,6 +198,16 @@ func (s *Service) artifact(id, kind, body string) (string, error) {
 func contained(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// lockState is distinct from the job lease held throughout a requirements
+// review. Cancellations can therefore win before process start while that job
+// is still doing preflight, even when issued by a different MCP process.
+func (s *Service) lockState(ctx context.Context, id string) (func(), error) {
+	if len(id) != 32 || strings.Trim(id, "0123456789abcdef") != "" {
+		return nil, errors.New("invalid review ID")
+	}
+	return s.lock(ctx, "state-"+id)
 }
 
 func (s *Service) lock(ctx context.Context, id string) (func(), error) {
