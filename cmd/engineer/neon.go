@@ -47,6 +47,7 @@ func runNeonConfig(args []string, out, diagnostics io.Writer) error {
 	if err != nil {
 		return err
 	}
-	agy, err := runner.NormalNeonPath(path)
-	return json.NewEncoder(out).Encode(map[string]any{"project": path, "enabled": enabled, "model": runner.NeonHighModel, "agy_available": err == nil, "agy_path": agy, "model_called": false, "when_enabled": "Claude Code and Antigravity run in this project using their ordinary user profiles, permissions and account settings. Review inputs and files they read may be sent to their providers. Neon is advisory. If agy is missing, it is skipped."})
+	agy, neonErr := runner.NormalNeonPath(path)
+	codex, codexErr := runner.NormalCodexPath(path)
+	return json.NewEncoder(out).Encode(map[string]any{"project": path, "enabled": enabled, "model": runner.NeonHighModel, "agy_available": neonErr == nil, "codex_available": codexErr == nil, "codex_path": codex, "agy_path": agy, "model_called": false, "when_enabled": "Claude Code handles formal reviews. Codex chats request an optional Neon High review and Antigravity chats request an optional Codex review. Each CLI uses its normal local profile and permissions. Review inputs and files they read may be sent to their providers. Missing advisory CLIs are skipped."})
 }

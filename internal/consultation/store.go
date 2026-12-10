@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"developeragent/internal/evidence"
+	"developeragent/internal/workflowhost"
 	"developeragent/internal/workspace"
 	_ "modernc.org/sqlite"
 )
@@ -26,6 +27,7 @@ const recordLimit = 32 << 20
 var ErrConflict = errors.New("consultation state changed or is still owned; read its latest status")
 
 type Service struct {
+	workflowhost.Coordinator
 	db       *sql.DB
 	data     string
 	reviewer Reviewer

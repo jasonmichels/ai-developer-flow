@@ -7,6 +7,8 @@ description: Implement a current agreed plan in this Codex conversation with rec
 
 Keep this conversation as the implementer. Use the `developeragent_requirements` server's `impl_*` tools to coordinate evidence and review; use native Codex tools for project edits and checks. The companion does not run a replacement Codex implementation session. An implementation request authorizes routine in-scope rounds within the retained allowance. It does not authorize commits, pushes, pull/merge requests, merges or deployment.
 
+The legacy fields `codex_findings` and `codex_endorsed` hold the lead's findings and endorsement. Set `author` to `codex` for a new lead finding in this chat. Preserve each saved finding's `author` and ID. Attribute the saved lead endorsement to `endorsed_by`. Historical lead positions from before host attribution belong to `codex`.
+
 ## Enter and preserve the baseline
 
 1. Identify the current reconciled `READY TO PLAN` requirements and exact agent-agreed plan from this conversation. Read their complete scope and verification mapping. Quote the actual implementation instruction in `impl_begin`, with the exact requirements/plan/input identities and required check mapping. Reuse a stable request ID for duplicate delivery. Disputed, overridden, stale or incomplete inputs cannot enter. A context-only plan needs a target-associated requirements revision and a newly source-reviewed agreement first.
@@ -51,4 +53,8 @@ Return changes, requirement coverage, exact reviewed identity, actual checks, fi
 
 ## Paired project reviews
 
-After the formal review starts or completes, look up the parallel advisory with `neon_status` using stage `implementation`, the stage record ID and the accepted attempt number. If pending, a bounded wait is available. Report Neon’s findings, skip, failure or pending status separately. Do not hold up a formal transition, spend a Claude attempt, or run another model to obtain a Neon result. An unconfigured or historical record need not be announced. In an enabled project both native CLIs use the actual checkout with the user’s ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. The provider may have access beyond the captured files.
+In an enabled project, Claude performs the formal review. A new Codex-led attempt asks Neon High for a separate advisory. A new Antigravity-led attempt asks Codex.
+
+After the formal review starts, use `advisory_status` with stage `implementation`, the stage record ID and the accepted attempt number. Label the advisory with the returned `provider` and the `actual_model` when available, including when another chat started the attempt. On older Codex installations exposing only `neon_status`, use that lookup. Status never starts a review or spends a Claude attempt. Report pending, completed, skipped, failed, canceled or interrupted advisories separately from Claude. A pending advisory can finish independently and cannot block or approve a transition. Unconfigured or historical records with no advisory need no notice.
+
+In an enabled project both reviewer CLIs use the actual checkout with the user's ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. A reviewer may have access beyond the captured files.

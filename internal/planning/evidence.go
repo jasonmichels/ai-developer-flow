@@ -146,3 +146,11 @@ func pathEqual(a, b string) bool {
 	y, e := filepath.EvalSymlinks(b)
 	return e == nil && x == y
 }
+
+func (p PlanVersion) identity(skillHash string) string {
+	parts := []string{p.Hash, p.Requirements.Hash, p.Snapshot.Hash, hash(p.Responses), hash(p.Findings), skillHash}
+	if p.Author != "" {
+		parts = append(parts, p.Author)
+	} // Preserve pre-attribution identities.
+	return hash(parts)
+}

@@ -16,6 +16,7 @@ import (
 // Contract is an immutable, server-produced proof of an actual agreement. It is
 // deliberately not an MCP input schema and never grants implementation itself.
 type Contract struct {
+	EndorsedBy        string              `json:"endorsed_by,omitempty"`
 	PlanID            string              `json:"plan_id"`
 	RequirementsRoot  string              `json:"requirements_root"`
 	RepositoryPath    string              `json:"repository_path"`
@@ -243,7 +244,7 @@ func (s *Service) verifyPlanEvidence(ctx context.Context, r Record) error {
 		if err := workspace.VerifyRequirementsSnapshot(ctx, p.Snapshot); err != nil {
 			return err
 		}
-		if p.Hash != digest(p.Text) || p.InputHash != hash([]string{p.Hash, p.Requirements.Hash, p.Snapshot.Hash, hash(p.Responses), hash(p.Findings), r.SkillHash}) {
+		if p.Hash != digest(p.Text) || p.InputHash != p.identity(r.SkillHash) {
 			return errors.New("plan input identity changed")
 		}
 		if p.Artifact != filepath.Join(s.data, "artifacts", r.ID, "plan-"+p.Hash+".md") {
@@ -303,7 +304,7 @@ func (s *Service) verifyAgreementEvidence(ctx context.Context, r Record) error {
 	}
 	for _, f := range r.Responses {
 		if f.Material && f.Disposition == "unresolved" {
-			return errors.New("material Codex finding remains open")
+			return errors.New("material coordinator finding remains open")
 		}
 	}
 	return s.verifyContractEvents(ctx, r)
@@ -390,7 +391,7 @@ func (s *Service) agreementRevision(ctx context.Context, r Record) (int64, error
 }
 
 func contractFromRecord(r Record, proofHash string) Contract {
-	return Contract{PlanID: r.ID, RequirementsRoot: r.RequirementsRoot, RepositoryPath: r.RepositoryPath, Requirements: r.Requirements, Plan: *current(r), Snapshot: r.Snapshot, Generation: r.ContractGeneration, AgreementRevision: r.Revision, ProofHash: proofHash, SkillHash: r.SkillHash, SkillArtifact: r.SkillArtifact, AgreementArtifact: r.FinalArtifact, CodexEndorsed: r.CodexEndorsed, Review: r.Attempts[len(r.Attempts)-1], Findings: r.Findings, Responses: r.Responses, Observations: r.Observations, Summary: r.Summary}
+	return Contract{EndorsedBy: r.EndorsedBy, PlanID: r.ID, RequirementsRoot: r.RequirementsRoot, RepositoryPath: r.RepositoryPath, Requirements: r.Requirements, Plan: *current(r), Snapshot: r.Snapshot, Generation: r.ContractGeneration, AgreementRevision: r.Revision, ProofHash: proofHash, SkillHash: r.SkillHash, SkillArtifact: r.SkillArtifact, AgreementArtifact: r.FinalArtifact, CodexEndorsed: r.CodexEndorsed, Review: r.Attempts[len(r.Attempts)-1], Findings: r.Findings, Responses: r.Responses, Observations: r.Observations, Summary: r.Summary}
 }
 
 func (s *Service) verifyAgreementProof(ctx context.Context, r Record) error {

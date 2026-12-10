@@ -113,20 +113,7 @@ func ResolvePath(provider, configured string) (string, error) {
 	if path, err := exec.LookPath(provider); err == nil {
 		candidates = append(candidates, path)
 	}
-	candidates = append(candidates, filepath.Join(home, ".local", "bin", provider))
-	if provider == "codex" && runtime.GOOS == "linux" {
-		candidates = append(candidates, filepath.Join(home, ".local", "share", "codex", "desktop-cli", "public", "current", "codex"))
-	}
-	candidates = append(candidates, filepath.Join("/opt/homebrew/bin", provider), filepath.Join("/usr/local/bin", provider))
-	if provider == "codex" {
-		if runtime.GOOS == "linux" {
-			candidates = append(candidates, "/usr/bin/codex")
-		} else {
-			candidates = append(candidates, "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex", "/Applications/Codex.app/Contents/Resources/codex")
-		}
-	}
-	more, _ := filepath.Glob(filepath.Join(home, ".nvm", "versions", "node", "*", "bin", provider))
-	candidates = append(candidates, more...)
+	candidates = append(candidates, installedExecutablePaths(provider, home)...)
 	var invalid error
 	for _, path := range candidates {
 		if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode()&0111 != 0 {
@@ -143,6 +130,26 @@ func ResolvePath(provider, configured string) (string, error) {
 		return "", invalid
 	}
 	return "", fmt.Errorf("%s executable not found; configure its absolute path", provider)
+}
+
+// installedExecutablePaths returns common installation locations outside PATH.
+func installedExecutablePaths(provider, home string) []string {
+	var candidates []string
+	candidates = append(candidates, filepath.Join(home, ".local", "bin", provider))
+	if provider == "codex" && runtime.GOOS == "linux" {
+		candidates = append(candidates, filepath.Join(home, ".local", "share", "codex", "desktop-cli", "public", "current", "codex"))
+	}
+	candidates = append(candidates, filepath.Join("/opt/homebrew/bin", provider), filepath.Join("/usr/local/bin", provider))
+	if provider == "codex" {
+		if runtime.GOOS == "linux" {
+			candidates = append(candidates, "/usr/bin/codex")
+		} else {
+			candidates = append(candidates, "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex", "/Applications/Codex.app/Contents/Resources/codex")
+		}
+	}
+	more, _ := filepath.Glob(filepath.Join(home, ".nvm", "versions", "node", "*", "bin", provider))
+	candidates = append(candidates, more...)
+	return candidates
 }
 
 // Probe checks this installation's help, not just a documented version number.

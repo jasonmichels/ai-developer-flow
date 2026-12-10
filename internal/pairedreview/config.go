@@ -1,4 +1,4 @@
-// Package pairedreview manages optional Gemini opinions alongside the native
+// Package pairedreview manages independent advisory opinions alongside the native
 // Claude reviews. Its private state is independent of formal stage documents.
 package pairedreview
 

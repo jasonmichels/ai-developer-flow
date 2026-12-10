@@ -1,6 +1,12 @@
 # AI Engineering Lead
 
-A local engineering companion that works inside your current Codex conversation. Paste a ticket, reconcile independent Codex and Claude requirements assessments, and review the plan Codex writes. With explicit implementation authorization, Codex edits and checks the project with native tools and obtains bounded independent Claude code review. Find and resume saved work across chats, or ask Claude for a separate second opinion at any point.
+A local engineering companion for Codex and Google Antigravity. Start with a ticket in either chat. Your chat writes the requirements assessment and plan, and Claude Code reviews them independently. With your authorization, the same chat implements the plan and gets a Claude code review. Find and resume saved work across chats, or ask Claude for a separate second opinion at any point.
+
+## Start inside Antigravity
+
+Build the companion and run `bin/engineer setup --user --antigravity`. For the Windows app with WSL, add `--windows-home /mnt/c/Users/YOUR_WINDOWS_USER` when running setup inside WSL. Open your project in Antigravity and start a new local chat with `/engineering-workflow` followed by your ticket. Use `/ask-claude` for a standalone second opinion.
+
+The installer includes all 12 engineering skills. Both clients use the same local task history. When paired reviews are enabled for a project, Antigravity asks Claude for the formal review and Codex for an optional opinion. Codex-led chats keep their Neon High advisory. See the [Antigravity setup and verification guide](docs/engineering-workflow.md#use-the-skills-in-antigravity).
 
 ## Start inside Codex
 

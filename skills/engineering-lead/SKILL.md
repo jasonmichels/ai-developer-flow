@@ -5,6 +5,8 @@ description: Coordinate the local AI Engineering Lead task workflow from require
 
 # Engineering Lead
 
+Use this skill for a task in the separate `engineer` application. To lead a task in the current chat with the `developeragent_requirements` tools, use `engineering-workflow`.
+
 Read the task's persisted state and current artifacts from the local application before selecting a next action. Use the application controls and state machine; do not infer approval from chat enthusiasm, a model recommendation, a stale artifact, or a skill result.
 
 The workflow is requirements review → human scope approval → read-only implementation plan → human plan approval → isolated implementation → executed checks → independent review by the other model → bounded rework and fix verification → engineering verification → human review.

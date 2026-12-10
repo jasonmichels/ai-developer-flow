@@ -91,6 +91,7 @@ type Attempt struct {
 }
 
 type Record struct {
+	OriginHost       string    `json:"origin_host,omitempty"`
 	ID               string    `json:"id"`
 	Revision         int64     `json:"revision"`
 	CreatedAt        time.Time `json:"created_at"`

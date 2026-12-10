@@ -123,15 +123,22 @@ operations.json lists every recorded operation. When a row has native_evidence_i
 contract.json contains the saved requirements and plan. review-context.json contains scope, limitations, prior findings, and responses for this candidate.
 `),
 	}
+	reviewContext := map[string]any{
+		"prior_findings": p.Findings,
+		"scope_reason":   p.ScopeReason, "limitations": p.Limitations,
+		"blocking_limitations": p.BlockingLimitations, "check_ids": p.CheckIDs,
+	}
+	if p.Author == "" {
+		reviewContext["codex_responses"] = p.Responses // Keep the legacy evidence format reproducible.
+	} else {
+		reviewContext["candidate_author"] = p.Author
+		reviewContext["coordinator_responses"] = p.Responses
+	}
 	payloads := map[string]any{
 		"contract.json": contract, "native-evidence.json": native, "coverage.json": p.Coverage,
 		"operations.json": journal, "checks.json": p.Checks, "source-identities.json": index,
 		"check-applicability.json": p.CheckApplicability,
-		"review-context.json": map[string]any{
-			"prior_findings": p.Findings, "codex_responses": p.Responses,
-			"scope_reason": p.ScopeReason, "limitations": p.Limitations,
-			"blocking_limitations": p.BlockingLimitations, "check_ids": p.CheckIDs,
-		},
+		"review-context.json":      reviewContext,
 	}
 	for name, payload := range payloads {
 		body, err := json.MarshalIndent(payload, "", "  ")

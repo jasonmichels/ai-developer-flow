@@ -57,6 +57,7 @@ func runningOperation(r Record) bool {
 	return false
 }
 func invalidate(r *Record) {
+	r.EndorsedBy = ""
 	r.CodexEndorsed = ""
 	r.Status = "draft"
 	r.Blockers = nil
@@ -166,7 +167,7 @@ func (s *Service) Intent(ctx context.Context, in IntentInput) (Record, error) {
 			return e
 		}
 		// Reference the retained observation, not the disposable preflight copy.
-		op := Operation{ContractHash: hash(r.Contract), ID: id, Kind: in.Kind, Owner: in.Owner, Status: "running", CheckID: in.CheckID, CycleID: in.CycleID, Before: observed(*r), ExpectedFiles: in.ExpectedFiles, Rationale: in.Rationale, StartedAt: time.Now().UTC()}
+		op := Operation{Author: s.Lead(), ContractHash: hash(r.Contract), ID: id, Kind: in.Kind, Owner: in.Owner, Status: "running", CheckID: in.CheckID, CycleID: in.CycleID, Before: observed(*r), ExpectedFiles: in.ExpectedFiles, Rationale: in.Rationale, StartedAt: time.Now().UTC()}
 		if in.Kind == "check" {
 			spec, _ := checkSpec(*r, in.CheckID)
 			op.InputBefore, e = fingerprintCheckInputs(ctx, r.RepositoryPath, spec)
@@ -502,7 +503,7 @@ func (s *Service) checkBlockers(ctx context.Context, r Record) []string {
 	}
 	for _, response := range r.Responses {
 		if response.Material && response.Disposition == "unresolved" {
-			out = append(out, "Codex material objection: "+response.FindingID)
+			out = append(out, "Coordinator material objection: "+response.FindingID)
 		}
 	}
 	if len(r.Attempts) == 0 {

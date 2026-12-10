@@ -72,7 +72,7 @@ func (s *Service) Start(ctx context.Context, in StartInput) (Record, error) {
 	if err != nil {
 		return Record{}, err
 	}
-	rec := Record{ID: id, Task: in.Task, WorkspacePath: in.WorkspacePath, UseCurrentSource: in.UseCurrentSource, Allowance: 1, CreatedAt: time.Now().UTC()}
+	rec := Record{OriginHost: s.Lead(), ID: id, Task: in.Task, WorkspacePath: in.WorkspacePath, UseCurrentSource: in.UseCurrentSource, Allowance: 1, CreatedAt: time.Now().UTC()}
 	job, err := s.lock(ctx, "job-"+id)
 	if err != nil {
 		return Record{}, err

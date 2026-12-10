@@ -1,6 +1,31 @@
-# Engineering workflow in Codex
+# Engineering workflow in Codex and Antigravity
 
 Start a ticket, pause at the agreed plan, or resume saved work in a fresh Codex conversation with `$engineering-workflow`. Use `$ask-claude` for an independent second opinion at any stage, including after manual takeover.
+
+## Use the skills in Antigravity
+
+Build the companion in the environment that already has Claude Code and your workflow history. Choose the setup command for your client.
+
+```sh
+go build -o bin/engineer ./cmd/engineer
+# Local Linux or macOS client
+bin/engineer setup --user --antigravity
+# Windows app plus the WSL CLI. Run this inside the target WSL distribution.
+bin/engineer setup --user --antigravity --windows-home /mnt/c/Users/YOUR_WINDOWS_USER
+```
+
+Setup puts all 12 skills and their references in Antigravity’s personal skills directory and adds the local companion to its MCP configuration. The Windows registration launches the existing WSL binary and uses the same task database as the WSL CLI. Setup can be rerun after a build. Open a fresh session in each client after upgrading so both use the new companion. It preserves other MCP entries and reports conflicts with customized managed files.
+
+In a new local Antigravity chat, type `/engineering-workflow` followed by your ticket or a request to resume a saved task. Use `/ask-claude` for a standalone Claude opinion. To start the CLI directly on Neon High, run `agy --model gemini-4-neon-high`. Existing app chats retain their own model selection. In the CLI, `/skills` lists the installed skills and `agy mcp list` shows the companion as `developeragent_requirements`. Google's [skills guide](https://antigravity.google/docs/skills/) also covers refreshing existing chats.
+
+| Starting chat | Formal review | Optional opinion in paired projects |
+| --- | --- | --- |
+| Codex | Claude Code | Gemini Neon High through `agy` |
+| Antigravity | Claude Code | Codex CLI using its configured model |
+
+Use the same per-project `engineer neon enable` setting described below for either client. A missing advisory CLI is skipped. Read `advisory_status` for the provider and report recorded on the particular attempt. Stored `codex_*` field names are retained for compatibility. New records include the coordinating host or author. Older records without author metadata came from Codex.
+
+The engineering-workflow, engineering-requirements, engineering-plan and engineering-implementation skills coordinate the native stages. Ask-claude requests a separate opinion. Requirements-review, plan-review and code-review provide the review criteria. Engineering-lead, implementation-plan, dual-agent-review and engineering-verification apply when the separate dashboard assigns those roles. Installing the skills does not grant dashboard approvals.
 
 ## Ask Claude Code and Gemini Neon High together
 

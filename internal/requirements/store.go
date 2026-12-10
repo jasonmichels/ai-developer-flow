@@ -17,6 +17,7 @@ import (
 
 	"developeragent/internal/evidence"
 	"developeragent/internal/pairedreview"
+	"developeragent/internal/workflowhost"
 	"developeragent/internal/workspace"
 	_ "modernc.org/sqlite"
 )
@@ -24,6 +25,7 @@ import (
 var ErrConflict = errors.New("review changed or was superseded; read its latest status")
 
 type Service struct {
+	workflowhost.Coordinator
 	paired   *pairedreview.Manager
 	db       *sql.DB
 	data     string

@@ -5,6 +5,8 @@ description: Conduct independent reciprocal Codex and Claude engineering reviews
 
 # Dual-Agent Review
 
+Use this role with a task assigned by the separate `engineer` application. Read its assignment for the actual implementer and reviewer. The native chat workflow uses `code-review` for its implementation review.
+
 Follow the role assigned by the Go application. It owns durable state, tool permissions, round limits, and stopping rules. Never claim to enforce isolation through these instructions alone or approve scope, plans, exceptions, or external actions.
 
 For the **first independent review**, use original ticket context, approved scope and plan, the candidate diff and relevant code, and recorded check results. Form your assessment before reading an implementer's self-assessment. Review read-only, with the configured tool restrictions and snapshot protections in place. If those protections are unavailable, report the limitation instead of assuming read-only authority permits writes.

@@ -23,7 +23,7 @@ State pre-existing failure evidence, check side effects, omitted inputs and limi
 
 ## Independent review
 
-List reviewer and Codex positions for the exact input. Preserve stable finding IDs, responses and reviewer-verified closures. Link the complete review history and state every remaining material concern or human exception separately.
+List the reviewer’s and the lead’s positions for the exact input. Attribute the saved lead endorsement to `endorsed_by` and each finding to its recorded `author`. Preserve stable finding IDs, responses and reviewer-verified closures. Link the complete review history and state every remaining material concern or human exception separately.
 
 ## Remaining conditions and next action
 

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"developeragent/internal/pairedreview"
+	"developeragent/internal/runner"
+	"developeragent/internal/workflowhost"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -17,7 +19,15 @@ type neonLookup struct {
 }
 
 func RegisterNeonStatus(s *mcp.Server, manager *pairedreview.Manager) {
-	add(s, "neon_status", "Read the optional Neon High advisory for an accepted requirements, plan, or code review. Status never launches a model and never changes the formal gate. Supply the stage record ID and exact attempt when available.", true, false, func(ctx context.Context, in neonLookup) (pairedreview.Status, error) {
+	registerAdvisoryLookup(s, manager, workflowhost.Codex, "neon_status")
+}
+
+func RegisterAdvisoryStatus(s *mcp.Server, manager *pairedreview.Manager, host string) {
+	registerAdvisoryLookup(s, manager, host, "advisory_status")
+}
+
+func registerAdvisoryLookup(s *mcp.Server, manager *pairedreview.Manager, host, name string) {
+	add(s, name, "Read the optional advisory for a formal stage and attempt. The provider field identifies the reviewer. Status never starts a model or changes an approval.", true, false, func(ctx context.Context, in neonLookup) (pairedreview.Status, error) {
 		var zero pairedreview.Status
 		if in.Wait < 0 || in.Wait > 20 || in.Attempt < 0 || in.ID == "" {
 			return zero, errors.New("invalid advisory lookup or wait duration")
@@ -32,6 +42,9 @@ func RegisterNeonStatus(s *mcp.Server, manager *pairedreview.Manager) {
 		deadline := time.Now().Add(time.Duration(in.Wait) * time.Second)
 		for {
 			r, e := manager.Status(ctx, in.Stage, in.ID, in.Attempt)
+			if manager == nil && host == workflowhost.Antigravity {
+				r.Provider, r.RequestedModel = "codex", runner.CodexDefaultModel
+			}
 			if e != nil || !(r.Status == "running" || r.Status == "pending") || !time.Now().Before(deadline) {
 				return r, e
 			}

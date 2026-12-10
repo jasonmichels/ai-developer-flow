@@ -7,6 +7,8 @@ description: Draft a plan in the current Codex conversation from reconciled READ
 
 Keep this Codex conversation as the planner. Use the `developeragent_requirements` MCP server's `plan_*` tools; do not launch a replacement Codex planner or use the legacy dashboard workflow. A user request to run this planning workflow authorizes routine rounds within its existing allowance, not application implementation, commits or remote actions.
 
+The legacy field `codex_endorsed` holds the lead's endorsement. Use each plan version’s `author` and the saved endorsement’s `endorsed_by` when reporting prior work. Historical lead positions from before host attribution belong to `codex`.
+
 ## Begin and draft
 
 1. Obtain the reconciled requirements ID from the conversation or user. Call `plan_begin` with `requirements_id` and a stable `request_id`; reuse that ID when redelivering the same request. Only a current reconciled `READY TO PLAN` record is eligible. Return the questions for `HOLD` or `PARTIALLY READY`; do not silently choose a subset or reset a stopped stage by starting another one.
@@ -16,7 +18,7 @@ Keep this Codex conversation as the planner. Use the `developeragent_requirement
 ## Review and reconcile
 
 4. Call `plan_review` for the current saved input with a stable submission key. The call starts one managed Claude critique asynchronously. Use `plan_status` with `wait_seconds: 20` to retrieve progress; do not rapidly poll. Keep the user informed during long work.
-5. Read the complete critique and ledger. Evaluate each material finding as incorporated, rejected with evidence, or unresolved. Preserve each stable ID. An omitted finding, unilateral severity downgrade, or Codex rejection cannot close Claude's material concern.
+5. Read the complete critique and ledger. Evaluate each material finding as incorporated, rejected with evidence, or unresolved. Preserve each stable ID. An omitted finding, unilateral severity downgrade, or rejection by the lead cannot close Claude's material concern.
 6. Record `responses`, `codex_endorsed`, `summary`, and the exact `input_hash` with `plan_reconcile`, using the latest `expected_revision` and stable `request_id`. If a justified revision or rebuttal is needed, save it with `plan_update` and request another review automatically while allowance remains. A new plan or changed response/evidence input must actually be reviewed before agreement. If either agent retains a material objection, report disagreement; `user_override` may quote only an actual explicit human override and is never agent consensus.
 7. Return the final plan, exact input identities, unresolved findings and responses, used/allowed attempts, outcome, next action and links to saved evidence. Distinguish agreement, unresolved disagreement, limit, stale input, cancellation, failure/interruption and human override. State unexecuted checks and unavailable evidence. Stop before application implementation even when both agents endorse the plan.
 
@@ -32,4 +34,8 @@ Keep this Codex conversation as the planner. Use the `developeragent_requirement
 
 ## Paired project reviews
 
-After the formal review starts or completes, look up the parallel advisory with `neon_status` using stage `plan`, the stage record ID and the accepted attempt number. If pending, a bounded wait is available. Report Neon’s findings, skip, failure or pending status separately. Do not hold up a formal transition, spend a Claude attempt, or run another model to obtain a Neon result. An unconfigured or historical record need not be announced. In an enabled project both native CLIs use the actual checkout with the user’s ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. The provider may have access beyond the captured files.
+In an enabled project, Claude performs the formal review. A new Codex-led attempt asks Neon High for a separate advisory. A new Antigravity-led attempt asks Codex.
+
+After the formal review starts, use `advisory_status` with stage `plan`, the stage record ID and the accepted attempt number. Label the advisory with the returned `provider` and the `actual_model` when available, including when another chat started the attempt. On older Codex installations exposing only `neon_status`, use that lookup. Status never starts a review or spends a Claude attempt. Report pending, completed, skipped, failed, canceled or interrupted advisories separately from Claude. A pending advisory can finish independently and cannot block or approve a transition. Unconfigured or historical records with no advisory need no notice.
+
+In an enabled project both reviewer CLIs use the actual checkout with the user's ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. A reviewer may have access beyond the captured files.

@@ -69,11 +69,11 @@ func (s *Service) Begin(ctx context.Context, in BeginInput) (Record, error) {
 	if err != nil {
 		return r, err
 	}
-	skill, err := skills.Read("plan-review")
+	skill, err := skills.ReadForHost("plan-review", s.Lead())
 	if err != nil {
 		return r, err
 	}
-	r = Record{ID: id, RequirementsRoot: root, Requirements: ref, RepositoryPath: req.RepositoryPath, Snapshot: snapshot, CreatedAt: time.Now().UTC(), Status: "draft", Allowance: 3, SkillHash: digest(skill)}
+	r = Record{OriginHost: s.Lead(), ID: id, RequirementsRoot: root, Requirements: ref, RepositoryPath: req.RepositoryPath, Snapshot: snapshot, CreatedAt: time.Now().UTC(), Status: "draft", Allowance: 3, SkillHash: digest(skill)}
 	r.SkillArtifact, err = s.artifact(id, "plan-review-skill", skill)
 	if err != nil {
 		return r, err
@@ -112,6 +112,7 @@ func (s *Service) Status(ctx context.Context, id string) (Record, error) {
 						latest.Status = "needs_requirements"
 					}
 				}
+				latest.EndorsedBy = ""
 				latest.CodexEndorsed = ""
 				latest.Error = bounded(e.Error(), 4096)
 				latest.FreshnessReason, latest.FreshnessPaths, latest.FreshnessSourceHash = reason, paths, sourceHash
@@ -152,7 +153,7 @@ func validateResponses(findings []Finding, responses []Response, prior []Respons
 	}
 	for _, p := range prior {
 		if p.Material && p.Disposition == "unresolved" && !seen[p.FindingID] {
-			return fmt.Errorf("missing response for Codex's unresolved material finding %s", p.FindingID)
+			return fmt.Errorf("missing response for the coordinator's unresolved material finding %s", p.FindingID)
 		}
 	}
 	return nil
@@ -257,6 +258,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 		r.Snapshot = snap
 		r.Error = ""
 		r.FreshnessReason, r.FreshnessPaths, r.FreshnessSourceHash = "", nil, ""
+		r.EndorsedBy = ""
 		r.CodexEndorsed = ""
 		if r.Status != "failed" && r.Status != "interrupted" && r.Status != "canceled" {
 			r.Status = "reviewed"
@@ -266,8 +268,8 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 		}
 	} else {
 		if attach || !same || snap.Hash != r.Snapshot.Hash || hash(previous.Findings) != hash(r.Findings) {
-			v := PlanVersion{Number: len(r.Versions) + 1, Text: in.Plan, Hash: digest(in.Plan), Requirements: ref, Snapshot: snap, Responses: in.Responses, Findings: append([]Finding(nil), r.Findings...)}
-			v.InputHash = hash([]string{v.Hash, ref.Hash, snap.Hash, hash(in.Responses), hash(v.Findings), r.SkillHash})
+			v := PlanVersion{Author: s.Lead(), Number: len(r.Versions) + 1, Text: in.Plan, Hash: digest(in.Plan), Requirements: ref, Snapshot: snap, Responses: in.Responses, Findings: append([]Finding(nil), r.Findings...)}
+			v.InputHash = v.identity(r.SkillHash)
 			v.Artifact, err = s.artifact(r.ID, "plan", in.Plan)
 			if err != nil {
 				return r, err
@@ -280,6 +282,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 			r.RepositoryPath = target
 			r.Snapshot = snap
 			r.Responses = in.Responses
+			r.EndorsedBy = ""
 			r.CodexEndorsed = ""
 			r.FinalArtifact = ""
 			r.Error = ""
@@ -311,6 +314,7 @@ func (s *Service) Cancel(ctx context.Context, id string) (Record, error) {
 		}
 		r.Status = "canceled"
 		r.RetryAllowed = false
+		r.EndorsedBy = ""
 		r.CodexEndorsed = ""
 		r.FreshnessReason, r.FreshnessPaths, r.FreshnessSourceHash = "control_changed", nil, ""
 		r.Error = "Planning canceled. Completed history is retained; an explicit user instruction is required to resume."
@@ -354,6 +358,7 @@ func (s *Service) Continue(ctx context.Context, in ContinueInput) (Record, error
 		r.Status = "draft"
 		r.Error = ""
 		r.FreshnessReason, r.FreshnessPaths, r.FreshnessSourceHash = "", nil, ""
+		r.EndorsedBy = ""
 		r.CodexEndorsed = ""
 		remember(r, "continue", in.RequestID, in)
 		return nil
@@ -408,10 +413,12 @@ func (s *Service) Reconcile(ctx context.Context, in ReconcileInput) (Record, err
 		}
 		r.Responses = in.Responses
 		r.Summary = in.Summary
+		r.EndorsedBy = ""
 		r.CodexEndorsed = ""
 		r.Error = ""
 		r.FreshnessReason, r.FreshnessPaths, r.FreshnessSourceHash = "", nil, ""
 		if in.CodexEndorsed {
+			r.EndorsedBy = s.Lead()
 			r.CodexEndorsed = p.InputHash
 		}
 		if in.UserOverride != "" {

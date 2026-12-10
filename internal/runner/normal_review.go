@@ -19,7 +19,8 @@ import (
 
 const NeonHighModel = "gemini-4-neon-high"
 const NormalUserPermissions = "normal user permissions"
-const NeonReportLimit = 64 << 10
+const AdvisoryReportLimit = 64 << 10
+const NeonReportLimit = AdvisoryReportLimit
 
 // Tool traces count toward the wire budget but are never retained in the report.
 // The event limit excludes its line ending. The stream limit counts every byte.
@@ -58,7 +59,11 @@ func normalExecutable(name, configured, project string) (string, error) {
 			}
 		}
 		if home, e := os.UserHomeDir(); e == nil {
-			candidates = append(candidates, filepath.Join(home, ".local", "bin", name))
+			if name == "codex" {
+				candidates = append(candidates, installedExecutablePaths(name, home)...)
+			} else {
+				candidates = append(candidates, filepath.Join(home, ".local", "bin", name))
+			}
 		}
 	}
 	var blocked error
@@ -98,6 +103,9 @@ func normalExecutable(name, configured, project string) (string, error) {
 	}
 	if name == "agy" {
 		return "", ErrNeonMissing
+	}
+	if name == "codex" {
+		return "", ErrCodexMissing
 	}
 	return "", fmt.Errorf("%s executable not found", name)
 }

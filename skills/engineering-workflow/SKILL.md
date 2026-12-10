@@ -7,6 +7,8 @@ description: Coordinate requirements, plan, native implementation and Claude rev
 
 Use the existing `developeragent_requirements` MCP server. This conversation owns the work. Read and follow the installed stage skill as you enter it: `engineering-requirements`, `engineering-plan`, then `engineering-implementation`. Each stage skill returns its normal result to this coordinator. The planning skill returns an agreed plan before any project edits. This coordinator can then enter implementation under the separate user authorization and stage gates below. Use `ask-claude` for a second opinion between stages or after handoff.
 
+When resuming, use the saved `assessment_host` for the lead's requirements assessment, `endorsed_by` for the lead's endorsement, and `author` for individual plan versions and findings. Historical lead positions from before host attribution belong to `codex`.
+
 ## Start, find or resume
 
 - For new work, preserve the original ticket and user context in `requirements_begin`. Attach the actual workspace when relevant. Record a short ticket title when available and the requested `stop_after` with `workflow_record_intent`. Use `requirements` for review only, `handoff` for explicitly requested implementation, and `plan` otherwise.
@@ -29,4 +31,8 @@ When the user asks to pause, stop scheduling work, record `pause` and use the cu
 
 ## Paired project reviews
 
-At the three automatic review checkpoints, show the separate Neon High advisory from `neon_status` when present. Pass the stage record ID and the formal attempt number. Surface pending, finished, skipped, failed or interrupted outcomes separately from Claude. A status lookup never starts work and a Neon opinion cannot approve or block a stage. Unconfigured projects and historical records need no notice. In an enabled project both native CLIs use the actual checkout with the user’s ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. The provider may have access beyond the captured files.
+In an enabled project, Claude performs the formal review. A new Codex-led attempt asks Neon High for a separate advisory. A new Antigravity-led attempt asks Codex.
+
+At each of the three automatic review checkpoints, use `advisory_status` with the stage, stage record ID and accepted attempt number. Label the advisory with the returned `provider` and the `actual_model` when available, including when another chat started the attempt. On older Codex installations exposing only `neon_status`, use that lookup. Status never starts a review or spends a Claude attempt. Report pending, completed, skipped, failed, canceled or interrupted advisories separately from Claude. A pending advisory can finish independently and cannot block or approve a transition. Unconfigured or historical records with no advisory need no notice.
+
+In an enabled project both reviewer CLIs use the actual checkout with the user's ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. A reviewer may have access beyond the captured files.

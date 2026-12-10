@@ -17,6 +17,7 @@ import (
 
 	"developeragent/internal/evidence"
 	"developeragent/internal/pairedreview"
+	"developeragent/internal/workflowhost"
 	"developeragent/internal/workspace"
 	_ "modernc.org/sqlite"
 )
@@ -25,6 +26,7 @@ var ErrConflict = errors.New("implementation state changed; read its latest stat
 var errReplay = errors.New("duplicate submission")
 
 type Service struct {
+	workflowhost.Coordinator
 	paired   *pairedreview.Manager
 	db       *sql.DB
 	data     string
@@ -355,6 +357,7 @@ func (s *Service) recover(ctx context.Context, r Record) (Record, error) {
 		}
 		latest.Control = "interrupted"
 		latest.RetryAllowed = false
+		latest.EndorsedBy = ""
 		latest.CodexEndorsed = ""
 		latest.Error = "Review owner stopped; no automatic retry. Uncertain launch reservation retained."
 		if len(latest.Attempts) > 0 {

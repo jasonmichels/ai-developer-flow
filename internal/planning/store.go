@@ -17,6 +17,7 @@ import (
 
 	"developeragent/internal/evidence"
 	"developeragent/internal/pairedreview"
+	"developeragent/internal/workflowhost"
 	"developeragent/internal/workspace"
 	_ "modernc.org/sqlite"
 )
@@ -24,6 +25,7 @@ import (
 var ErrConflict = errors.New("planning state changed; read its latest status")
 
 type Service struct {
+	workflowhost.Coordinator
 	paired       *pairedreview.Manager
 	db           *sql.DB
 	data         string
@@ -244,7 +246,7 @@ func decorate(r *Record) {
 	}
 	switch r.Status {
 	case "draft":
-		r.NextAction = "Author or update the plan in Codex, then submit it for Claude review."
+		r.NextAction = "Author or update the plan in the current chat, then submit it for Claude review."
 	case "running":
 		r.NextAction = "Wait for the managed review; the user may cancel it."
 	case "reviewed":

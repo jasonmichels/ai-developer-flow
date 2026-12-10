@@ -45,8 +45,8 @@ type consultationStatus struct {
 }
 
 func Register(s *mcp.Server, consultations Consultations, catalog Catalog) {
-	add(s, "consult_start", "Use $ask-claude to start one read-only Claude opinion on the user's question, supplied context, and optional selected task or standalone workspace. Task stage is requirements, plan, or implementation. Task references use saved evidence unless use_current_source is true. Results are advisory and never alter task approvals or review allowance. Supply a stable request_id, then poll consult_status.", false, true, consultations.Start)
-	add(s, "consult_status", "Read saved consultation results, exact evidence, freshness, and used or uncertain calls. Optionally wait up to 20 seconds for running work. Return Claude's answer separately from the current Codex conversation's assessment.", true, false, func(ctx context.Context, in consultationStatus) (consultation.Record, error) {
+	add(s, "consult_start", "Use the ask-claude skill to start one read-only Claude opinion on the user's question, supplied context, and optional selected task or standalone workspace. Task stage is requirements, plan, or implementation. Task references use saved evidence unless use_current_source is true. Results are advisory and never alter task approvals or review allowance. Supply a stable request_id, then poll consult_status.", false, true, consultations.Start)
+	add(s, "consult_status", "Read saved consultation results, exact evidence, freshness, and used or uncertain calls. Optionally wait up to 20 seconds for running work. Return Claude's answer separately from the current chat's assessment.", true, false, func(ctx context.Context, in consultationStatus) (consultation.Record, error) {
 		if in.WaitSeconds < 0 || in.WaitSeconds > 20 {
 			return consultation.Record{}, errors.New("wait_seconds must be between 0 and 20")
 		}
@@ -69,7 +69,7 @@ func Register(s *mcp.Server, consultations Consultations, catalog Catalog) {
 		return consultations.Cancel(ctx, in.ID)
 	})
 	add(s, "consult_continue", "Start one explicit follow-up or requested retry on the same consultation. Quote actual user_instruction and include expected_revision and a stable request_id. additional_calls is a finite user grant; a follow-up defaults to one call if the existing allowance is spent. Preserve prior evidence and usage.", false, true, consultations.Continue)
-	add(s, "workflow_find", "Use $engineering-workflow to find saved tasks. The default project scope requires the canonical repository_path. Set scope to all or context-only only when requested. Returns paginated local metadata and stage identities by requirements lineage. Select the intended record, then read its actual stage status before resuming.", true, false, catalog.Find)
+	add(s, "workflow_find", "Use the engineering-workflow skill to find saved tasks. The default project scope requires the canonical repository_path. Set scope to all or context-only only when requested. Returns paginated local metadata and stage identities by requirements lineage. Select the intended record, then read its actual stage status before resuming.", true, false, catalog.Find)
 	add(s, "workflow_status", "Read the selected task's private coordination checkpoint using requirements_id and its exact repository_path, or no repository_path for a context-only task. Resolve current stage evidence separately through the stage status tools.", true, false, catalog.Status)
 	add(s, "workflow_record_intent", "Record actual user direction for a selected task and target. Actions are configure, authorize, pause, resume, and revoke. Stop after requirements, plan, or handoff. Authorization requires the user's actual explicit implementation instruction and does not replace fresh stage agreement or authorize publication. This tool only records intent. Supply current requirements_revision, expected_revision, and a stable request_id.", false, false, catalog.RecordIntent)
 }
