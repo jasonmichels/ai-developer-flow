@@ -25,10 +25,11 @@ const beginMarker = "# BEGIN developeragent requirements integration (managed by
 const endMarker = "# END developeragent requirements integration"
 
 type Options struct {
-	Home       string
-	CodexHome  string
-	Executable string
-	ClaudePath string
+	Home        string
+	CodexHome   string
+	Executable  string
+	ClaudePath  string
+	Antigravity bool
 	// WindowsHome is the mounted Windows profile when the Codex client runs
 	// on Windows and the server and Claude run in the specified WSL distro.
 	WindowsHome, WSLDistribution, WSLUser string
@@ -49,16 +50,19 @@ type Result struct {
 	ImplementationCoordinatorSkill string            `json:"implementation_coordinator_skill"`
 	AskClaudeSkill                 string            `json:"ask_claude_skill"`
 	WorkflowCoordinatorSkill       string            `json:"workflow_coordinator_skill"`
+	AntigravityConfigs             []string          `json:"antigravity_configs,omitempty"`
+	AntigravitySkillDirs           []string          `json:"antigravity_skill_dirs,omitempty"`
 	SkillHashes                    map[string]string `json:"skill_hashes"`
 	Changed                        []string          `json:"changed"`
 	NextAction                     string            `json:"next_action"`
 }
 
 type manifest struct {
-	Version          int               `json:"version"`
-	Files            map[string]string `json:"files"`
-	BlockHash        string            `json:"config_block_hash"`
-	WindowsBlockHash string            `json:"windows_config_block_hash,omitempty"`
+	Version            int               `json:"version"`
+	Files              map[string]string `json:"files"`
+	BlockHash          string            `json:"config_block_hash"`
+	WindowsBlockHash   string            `json:"windows_config_block_hash,omitempty"`
+	AntigravityServers map[string]string `json:"antigravity_server_hashes,omitempty"`
 }
 
 type installationFile struct {
@@ -135,6 +139,20 @@ func Install(options Options) (Result, error) {
 		return result, errors.New("engineer executable is empty")
 	}
 	files := []installationFile{{result.Executable, binary, 0700}}
+	addSkill := func(name, destination string, readFile func(string) ([]byte, error)) error {
+		contents, err := skillFiles(name, destination, readFile)
+		if err != nil {
+			return err
+		}
+		if err = checkSkillDirectory(destination, contents); err != nil {
+			return err
+		}
+		for _, file := range contents {
+			files = append(files, file)
+			result.SkillHashes[file.path] = hash(file.body)
+		}
+		return nil
+	}
 	for _, item := range []struct{ source, destination string }{
 		{"requirements-review", result.CodexSkill},
 		{"requirements-review", result.ClaudeSkill},
@@ -148,20 +166,36 @@ func Install(options Options) (Result, error) {
 		{"ask-claude", result.AskClaudeSkill},
 		{"engineering-workflow", result.WorkflowCoordinatorSkill},
 	} {
-		contents, e := skillFiles(item.source, item.destination)
-		if e != nil {
-			return result, e
-		}
-		if e = checkSkillDirectory(item.destination, contents); e != nil {
-			return result, e
-		}
-		for _, file := range contents {
-			files = append(files, file)
-			result.SkillHashes[file.path] = hash(file.body)
+		if err := addSkill(item.source, item.destination, skills.FS.ReadFile); err != nil {
+			return result, err
 		}
 	}
+	if options.Antigravity {
+		profiles := []string{home}
+		if clientHome != home {
+			profiles = append(profiles, clientHome)
+		}
+		entries, err := fs.Glob(skills.FS, "*/SKILL.md")
+		if err != nil {
+			return result, err
+		}
+		for _, profile := range profiles {
+			root := filepath.Join(profile, ".gemini", "config")
+			result.AntigravityConfigs = append(result.AntigravityConfigs, filepath.Join(root, "mcp_config.json"))
+			dir := filepath.Join(root, "skills")
+			result.AntigravitySkillDirs = append(result.AntigravitySkillDirs, dir)
+			for _, entry := range entries {
+				name := strings.TrimSuffix(entry, "/SKILL.md")
+				if err := addSkill(name, filepath.Join(dir, name), skills.AntigravityFile); err != nil {
+					return result, err
+				}
+			}
+		}
+		result.NextAction += " Open a new Antigravity session and use /engineering-workflow to start or resume work."
+	}
 	manifestPath := filepath.Join(base, "installation.json")
-	for _, path := range appendPaths(files, manifestPath, result.CodexConfig) {
+	paths := append([]string{manifestPath, result.CodexConfig}, result.AntigravityConfigs...)
+	for _, path := range appendPaths(files, paths...) {
 		boundary := home
 		if path == result.CodexConfig {
 			boundary = codexHome
@@ -211,6 +245,20 @@ func Install(options Options) (Result, error) {
 	for _, file := range files {
 		next.Files[file.path] = hash(file.body)
 	}
+	for i, path := range result.AntigravityConfigs {
+		// The first profile is always native. A second profile runs the same
+		// executable and opens the same records through the Windows WSL bridge.
+		command, args := launchCommand(result, options, i != 0, "antigravity")
+		body, serverHash, err := antigravityConfig(path, command, args, previous.AntigravityServers[path])
+		if err != nil {
+			return result, fmt.Errorf("Antigravity configuration %s: %w", path, err)
+		}
+		if next.AntigravityServers == nil {
+			next.AntigravityServers = map[string]string{}
+		}
+		next.AntigravityServers[path] = serverHash
+		files = append(files, installationFile{path, body, 0600})
+	}
 	manifestBody, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return result, err
@@ -245,13 +293,13 @@ func resolveHome(path string) (string, error) {
 	return filepath.EvalSymlinks(path)
 }
 
-func skillFiles(name, destination string) ([]installationFile, error) {
+func skillFiles(name, destination string, readFile func(string) ([]byte, error)) ([]installationFile, error) {
 	var files []installationFile
 	err := fs.WalkDir(skills.FS, name, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
 		}
-		body, err := skills.FS.ReadFile(path)
+		body, err := readFile(path)
 		if err != nil {
 			return err
 		}
@@ -331,16 +379,24 @@ func checkManagedFile(file installationFile, previousHash string) error {
 	return fmt.Errorf("installation conflict at %s: existing content differs and was not overwritten", file.path)
 }
 
-func configBlock(result Result, options Options) []byte {
+func launchCommand(result Result, options Options, windows bool, host string) (string, []string) {
 	args := []string{"mcp", "--data", result.DataDir}
+	if host != "" {
+		args = append(args, "--host", host)
+	}
 	if options.ClaudePath != "" {
 		args = append(args, "--claude", options.ClaudePath)
 	}
 	command := result.Executable
-	if options.WindowsHome != "" {
+	if windows {
 		args = append([]string{"--distribution", options.WSLDistribution, "--user", options.WSLUser, "--cd", "/", "--exec", result.Executable}, args...)
 		command = "wsl.exe"
 	}
+	return command, args
+}
+
+func configBlock(result Result, options Options) []byte {
+	command, args := launchCommand(result, options, options.WindowsHome != "", "")
 	quoted := make([]string, len(args))
 	for i, arg := range args {
 		quoted[i] = strconv.Quote(arg)

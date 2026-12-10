@@ -10,7 +10,9 @@ import (
 	"sort"
 	"time"
 
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/runner"
+	"developeragent/internal/workflowhost"
 	"developeragent/internal/workspace"
 )
 
@@ -149,7 +151,11 @@ func checkApplicability(ctx context.Context, r Record, source string) map[string
 }
 
 func candidateIdentity(r Record, p Candidate) string {
-	return hash([]any{p.ContractHash, r.Baseline.Hash, p.Snapshot.Hash, p.Bundle.Hash, p.CoverageHash, p.EvidenceHash, p.Checks, p.CheckApplicability, p.Responses, p.Findings, p.Limitations, p.BlockingLimitations, p.ScopeReason, r.SkillHash})
+	parts := []any{p.ContractHash, r.Baseline.Hash, p.Snapshot.Hash, p.Bundle.Hash, p.CoverageHash, p.EvidenceHash, p.Checks, p.CheckApplicability, p.Responses, p.Findings, p.Limitations, p.BlockingLimitations, p.ScopeReason, r.SkillHash}
+	if p.Author != "" {
+		parts = append(parts, p.Author)
+	}
+	return hash(parts)
 }
 func (s *Service) sealCandidate(r *Record, p *Candidate) error {
 	p.InputHash = candidateIdentity(*r, *p)
@@ -192,33 +198,44 @@ func (s *Service) verifyCandidate(r Record, p Candidate) error {
 	return nil
 }
 
-var codexFindingID = regexp.MustCompile(`^C[1-9][0-9]{0,5}$`)
+var leadFindingID = regexp.MustCompile(`^C[1-9][0-9]{0,5}$`)
 
-func updateCodexFindings(r *Record, findings []Finding) error {
+func (s *Service) updateLeadFindings(r *Record, findings []Finding) error {
 	indexes := map[string]int{}
 	for i, f := range r.Findings {
 		indexes[f.ID] = i
 	}
 	seen := map[string]bool{}
 	for _, f := range findings {
-		if !codexFindingID.MatchString(f.ID) || f.Author != "codex" || seen[f.ID] || !textOK(f.Summary, 64<<10) || !textOK(f.Evidence, 64<<10) || (f.Status != "open" && f.Status != "resolved") {
-			return invalid("Codex findings need unique C-number identities, evidence and explicit status")
+		if !leadFindingID.MatchString(f.ID) || seen[f.ID] || !textOK(f.Summary, 64<<10) || !textOK(f.Evidence, 64<<10) || (f.Status != "open" && f.Status != "resolved") {
+			return invalid("coordinator findings need unique C-number identities, evidence and explicit status")
 		}
 		seen[f.ID] = true
 		f.Summary = runner.Redact(f.Summary)
 		f.Evidence = runner.Redact(f.Evidence)
 		if i, ok := indexes[f.ID]; ok {
 			old := r.Findings[i]
-			if old.Author != "codex" {
+			if old.Author != f.Author || workflowhost.Validate(old.Author) != nil {
 				return invalid("finding author cannot change")
+			}
+			if old.Author != s.Lead() && old.Summary != f.Summary {
+				return invalid("a different coordinator can respond to this finding or record a new finding, but cannot rewrite its summary")
 			}
 			if old.Material && old.Status != "resolved" && f.Status != "resolved" {
 				f.Material = true
 			}
+			f.UpdatedBy = old.UpdatedBy
+			if old != f {
+				f.UpdatedBy = s.Lead()
+			}
 			r.Findings[i] = f
 		} else {
+			f.UpdatedBy = "" // Attribution is derived from this service, never from the client.
+			if f.Author != s.Lead() {
+				return invalid("new findings must identify the current coordinator as their author")
+			}
 			if f.Status != "open" {
-				return invalid("new Codex findings cannot be pre-resolved")
+				return invalid("new coordinator findings cannot be pre-resolved")
 			}
 			r.Findings = append(r.Findings, f)
 		}
@@ -323,7 +340,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 			}
 			r.Checks = checks
 		}
-		if e = updateCodexFindings(r, in.CodexFindings); e != nil {
+		if e = s.updateLeadFindings(r, in.CodexFindings); e != nil {
 			return e
 		}
 		if e = reviewValidateResponses(r.Findings, in.Responses, r.Responses); e != nil {
@@ -343,7 +360,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 		for _, o := range evidence {
 			ids = append(ids, o.ID)
 		}
-		p := Candidate{Number: len(r.Candidates) + 1, ContractHash: hash(r.Contract), EvidenceHash: hash(evidence), Snapshot: candidateSource, DiffFile: candidateDiffFile, Coverage: allCoverage(*r), Checks: append([]CheckSpec(nil), r.Checks...), CheckIDs: ids, Responses: append([]Response(nil), r.Responses...), Findings: append([]Finding(nil), r.Findings...), ScopeReason: runner.Redact(in.ScopeReason), Limitations: append([]string(nil), in.Limitations...)}
+		p := Candidate{Author: s.Lead(), Number: len(r.Candidates) + 1, ContractHash: hash(r.Contract), EvidenceHash: hash(evidence), Snapshot: candidateSource, DiffFile: candidateDiffFile, Coverage: allCoverage(*r), Checks: append([]CheckSpec(nil), r.Checks...), CheckIDs: ids, Responses: append([]Response(nil), r.Responses...), Findings: append([]Finding(nil), r.Findings...), ScopeReason: runner.Redact(in.ScopeReason), Limitations: append([]string(nil), in.Limitations...)}
 		// Keep the complete diff in the sealed bundle. Avoid duplicating a
 		// large document in every journal revision and status response.
 		if len(diff) <= inlineDiffLimit {
@@ -377,6 +394,9 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (Record, error) {
 		}
 		if e = s.plans.ValidateImplementationContract(ctx, r.Contract); e != nil {
 			return e
+		}
+		if prev := current(*r); prev != nil && prev.InputHash != p.InputHash {
+			r.cancelAdvisories = pairedreview.SupersededReason
 		}
 		r.Candidates = append(r.Candidates, p)
 		invalidate(r)

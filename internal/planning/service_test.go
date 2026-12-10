@@ -799,7 +799,7 @@ func TestCancellationDuringPreflightDoesNotLaunchOrSpend(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(latest.Attempts) == 1 && !latest.Attempts[0].FinishedAt.IsZero() {
-			if latest.Status != "canceled" || latest.Used != 0 || calls.Load() != 0 {
+			if latest.Status != "canceled" || latest.Attempts[0].Status != "canceled" || latest.Attempts[0].LaunchState != runner.LaunchNotStarted || latest.Used != 0 || calls.Load() != 0 {
 				t.Fatalf("acknowledged cancellation still launched/spent: %+v calls=%d", latest, calls.Load())
 			}
 			return

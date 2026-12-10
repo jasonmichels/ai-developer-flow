@@ -14,17 +14,19 @@ import (
 
 	"developeragent/internal/consultation"
 	"developeragent/internal/implementation"
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/planning"
 	"developeragent/internal/requirements"
 	"developeragent/internal/runner"
 	"developeragent/internal/workflowcatalog"
+	"developeragent/internal/workflowhost"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type consultationReviewer struct{}
 
 func (consultationReviewer) Run(_ context.Context, req runner.Request) (runner.Result, error) {
-	if req.Provider != "claude" || !req.ReadOnly {
+	if req.Provider != "claude" || (!req.ReadOnly && req.NormalProject == "") {
 		return runner.Result{}, errors.New("unexpected provider invocation")
 	}
 	if req.BeforeStart != nil {
@@ -90,6 +92,12 @@ func call[Output any](t *testing.T, ctx context.Context, c *mcp.ClientSession, n
 }
 
 func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
+	for _, host := range []string{workflowhost.Codex, workflowhost.Antigravity} {
+		t.Run(host, func(t *testing.T) { testInstalledComposition(t, host) })
+	}
+}
+
+func testInstalledComposition(t *testing.T, host string) {
 	data, project := t.TempDir(), t.TempDir()
 	referenceNote := filepath.Join(t.TempDir(), "reference-note.txt")
 	if err := os.WriteFile(referenceNote, []byte("original user file\n"), 0600); err != nil {
@@ -142,7 +150,30 @@ func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer consult.Close()
+	req.Host, plans.Host, impl.Host, consult.Host = host, host, host, host
 	server := New(req, plans, impl, consult, catalog)
+	var manager *pairedreview.Manager
+	if host == workflowhost.Antigravity {
+		if _, err := pairedreview.Configure(data, project, "enable"); err != nil {
+			t.Fatal(err)
+		}
+		manager, err = pairedreview.OpenForHost(data, func(ctx context.Context, dir, prompt, input, bundle string) (string, string, error) {
+			if dir != project || input == "" || bundle == "" {
+				return "", "", errors.New("unexpected advisory input")
+			}
+			return "Independently verified the note.", "", nil
+		}, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer manager.Close()
+		for _, attach := range []func(*pairedreview.Manager) error{req.SetPairedReviews, plans.SetPairedReviews, impl.SetPairedReviews} {
+			if err := attach(manager); err != nil {
+				t.Fatal(err)
+			}
+		}
+		RegisterAdvisoryStatus(server, manager, host)
+	}
 	connect := func() *mcp.ClientSession {
 		serverTransport, clientTransport := mcp.NewInMemoryTransports()
 		session, err := server.Connect(ctx, serverTransport, nil)
@@ -167,6 +198,9 @@ func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
 	super := make(map[string]bool)
 	for _, tool := range tools.Tools {
 		super[tool.Name] = true
+	}
+	if manager != nil {
+		want = append(want, "advisory_status")
 	}
 	if len(super) != len(want) {
 		t.Fatalf("got %d tools, expected %d", len(super), len(want))
@@ -208,6 +242,15 @@ func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
 	r = call[requirements.Record](t, ctx, client, "requirements_reconcile", requirements.ReconcileInput{
 		ID: r.ID, ExpectedRevision: r.Revision, FinalAssessment: "R1: Keep note bytes unchanged.", Gate: "READY TO PLAN", Decisions: []requirements.Decision{},
 	})
+	if r.OriginHost != host || r.AssessmentHost != host || r.ReconciledBy != host || ask.OriginHost != host {
+		t.Fatal("wrong requirements or consultation author")
+	}
+	if manager != nil {
+		got := call[pairedreview.Status](t, ctx, client, "advisory_status", map[string]any{"id": r.ID, "stage": "requirements", "attempt": 1, "wait_seconds": 5})
+		if got.Provider != "codex" || got.Report != "Independently verified the note." || got.Status != "completed" {
+			t.Fatalf("wrong advisor: %+v", got)
+		}
+	}
 	p := call[planning.Record](t, ctx, client, "plan_begin", planning.BeginInput{RequirementsID: r.ID, RequestID: "plan-note"})
 	p = call[planning.Record](t, ctx, client, "plan_update", planning.UpdateInput{
 		ID: p.ID, ExpectedRevision: p.Revision, RequestID: "update-note",
@@ -268,6 +311,9 @@ func TestInstalledCompositionFindsAndConsultsSavedTask(t *testing.T) {
 	}
 	if files := started.Checks[0].InputFiles; len(files) != 2 || files[0] != "note.txt" || files[1] != referenceNote {
 		t.Fatalf("unexpected check input paths: %v", files)
+	}
+	if p.OriginHost != host || p.Versions[0].Author != host || p.Attempts[0].RequestedBy != host || p.EndorsedBy != host || started.OriginHost != host || started.Contract.EndorsedBy != host {
+		t.Fatal("wrong plan or implementation author")
 	}
 	if started.Contract.Plan.InputHash != input || started.UserInstruction != userGrant || started.Used != 0 {
 		t.Fatalf("implementation failed to bind the saved plan and grant: %+v", started)

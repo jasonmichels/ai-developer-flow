@@ -62,6 +62,7 @@ type Artifacts struct {
 // Record exposes the evidence needed by the current Codex conversation. The
 // service does not interpret READY TO PLAN as human implementation approval.
 type Record struct {
+	OriginHost       string             `json:"origin_host,omitempty"`
 	ID               string             `json:"id"`
 	Revision         int64              `json:"revision"`
 	Status           string             `json:"status"`
@@ -74,6 +75,8 @@ type Record struct {
 	ContextHash      string             `json:"context_hash"`
 	SkillHash        string             `json:"skill_hash"`
 	Snapshot         workspace.Snapshot `json:"snapshot"`
+	AssessmentHost   string             `json:"assessment_host,omitempty"`
+	ReconciledBy     string             `json:"reconciled_by,omitempty"`
 	CodexAssessment  string             `json:"codex_assessment,omitempty"`
 	ClaudeAssessment *Assessment        `json:"claude_assessment,omitempty"`
 	FinalAssessment  string             `json:"final_assessment,omitempty"`
@@ -86,15 +89,16 @@ type Record struct {
 
 // Provenance intentionally excludes raw provider output and credentials.
 type Provenance struct {
-	Provider    string        `json:"provider"`
-	CLIPath     string        `json:"cli_path,omitempty"`
-	Version     string        `json:"version,omitempty"`
-	StartedAt   time.Time     `json:"started_at"`
-	Duration    time.Duration `json:"duration"`
-	ExitCode    int           `json:"exit_code"`
-	Completed   bool          `json:"completed"`
-	TimedOut    bool          `json:"timed_out"`
-	Canceled    bool          `json:"canceled"`
-	Truncated   bool          `json:"truncated"`
-	Enforcement string        `json:"enforcement,omitempty"`
+	Provider       string        `json:"provider"`
+	CLIPath        string        `json:"cli_path,omitempty"`
+	Version        string        `json:"version,omitempty"`
+	StartedAt      time.Time     `json:"started_at"`
+	Duration       time.Duration `json:"duration"`
+	ExitCode       int           `json:"exit_code"`
+	Completed      bool          `json:"completed"`
+	TimedOut       bool          `json:"timed_out"`
+	Canceled       bool          `json:"canceled"`
+	Truncated      bool          `json:"truncated"`
+	Enforcement    string        `json:"enforcement,omitempty"`
+	SourceCoverage string        `json:"source_coverage,omitempty"`
 }

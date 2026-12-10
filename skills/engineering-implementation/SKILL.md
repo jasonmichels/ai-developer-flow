@@ -7,6 +7,8 @@ description: Implement a current agreed plan in this Codex conversation with rec
 
 Keep this conversation as the implementer. Use the `developeragent_requirements` server's `impl_*` tools to coordinate evidence and review; use native Codex tools for project edits and checks. The companion does not run a replacement Codex implementation session. An implementation request authorizes routine in-scope rounds within the retained allowance. It does not authorize commits, pushes, pull/merge requests, merges or deployment.
 
+The legacy fields `codex_findings` and `codex_endorsed` hold the lead's findings and endorsement. Set `author` to `codex` for a new lead finding in this chat. Preserve each saved finding's `author` and ID. Attribute the saved lead endorsement to `endorsed_by`. Historical lead positions from before host attribution belong to `codex`.
+
 ## Enter and preserve the baseline
 
 1. Identify the current reconciled `READY TO PLAN` requirements and exact agent-agreed plan from this conversation. Read their complete scope and verification mapping. Quote the actual implementation instruction in `impl_begin`, with the exact requirements/plan/input identities and required check mapping. Reuse a stable request ID for duplicate delivery. Disputed, overridden, stale or incomplete inputs cannot enter. A context-only plan needs a target-associated requirements revision and a newly source-reviewed agreement first.
@@ -45,6 +47,14 @@ Use [the handoff template](references/handoff-template.md) when returning the re
 - Failed, canceled or interrupted work requires an actual explicit request through `impl_continue`. Recheck source/contract/active native operations before continuing. A finite explicit grant is needed for more review calls or repair cycles after a limit; replaying a grant must not add it twice. Do not invent a user instruction or silently retry a paid call.
 - On revision conflict, read current status and reconcile ownership/source rather than overwrite newer state. If a native action may have run, inspect and record its actual outcome; do not replay it automatically.
 - Human exceptions must quote actual direction and remain visibly overridden/incomplete, never agent agreement or fully verified. They cannot replace the agreed-plan entry rule.
-- If tools, authentication or read-only review isolation are unavailable, retain the candidate and explain the exact limitation. Installation uses `engineer setup --user`; preserve customized files and unrelated configuration. Do not simulate an independent review.
+- If tools, authentication or the configured review mode are unavailable, retain the candidate and explain the exact limitation. Installation uses `engineer setup --user`; preserve customized files and unrelated configuration. Do not simulate an independent review.
 
 Return changes, requirement coverage, exact reviewed identity, actual checks, findings/history, attempts and evidence links for manual inspection. Subsequent user edits require explicit continuation and fresh applicable evidence. Leave Git publication decisions with the user.
+
+## Paired project reviews
+
+In an enabled project, Claude performs the formal review. A new Codex-led attempt asks Neon High for a separate advisory. A new Antigravity-led attempt asks Codex.
+
+After the formal review starts, use `advisory_status` with stage `implementation`, the stage record ID and the accepted attempt number. Label the advisory with the returned `provider` and the `actual_model` when available, including when another chat started the attempt. On older Codex installations exposing only `neon_status`, use that lookup. Status never starts a review or spends a Claude attempt. Report pending, completed, skipped, failed, canceled or interrupted advisories separately from Claude. A pending advisory can finish independently and cannot block or approve a transition. Unconfigured or historical records with no advisory need no notice.
+
+In an enabled project both reviewer CLIs use the actual checkout with the user's ordinary permissions. Distinguish saved evidence from live observations and report any source change or unverified coverage. A reviewer may have access beyond the captured files.

@@ -84,12 +84,13 @@ type Response struct {
 	Material    bool   `json:"material"`
 }
 type Finding struct {
-	ID       string `json:"id"`
-	Author   string `json:"author"`
-	Summary  string `json:"summary"`
-	Evidence string `json:"evidence"`
-	Material bool   `json:"material"`
-	Status   string `json:"status"`
+	UpdatedBy string `json:"updated_by,omitempty"`
+	ID        string `json:"id"`
+	Author    string `json:"author"`
+	Summary   string `json:"summary"`
+	Evidence  string `json:"evidence"`
+	Material  bool   `json:"material"`
+	Status    string `json:"status"`
 }
 type UpdateInput struct {
 	ID                  string           `json:"id"`
@@ -139,6 +140,7 @@ type ContinueInput struct {
 	NativeWorkStopped  bool   `json:"native_work_stopped,omitempty"`
 }
 type Operation struct {
+	Author        string             `json:"author,omitempty"`
 	ContractHash  string             `json:"contract_hash"`
 	ID            string             `json:"id"`
 	Kind          string             `json:"kind"`
@@ -185,6 +187,7 @@ type Observation struct {
 	At           time.Time          `json:"at"`
 }
 type Candidate struct {
+	Author              string             `json:"author,omitempty"`
 	CheckApplicability  map[string]string  `json:"check_applicability"`
 	ContractHash        string             `json:"contract_hash"`
 	EvidenceHash        string             `json:"evidence_hash"`
@@ -212,6 +215,7 @@ type Assessment struct {
 	Findings  []Finding `json:"findings"`
 }
 type Attempt struct {
+	RequestedBy string                   `json:"requested_by,omitempty"`
 	Number      int                      `json:"number"`
 	RequestID   string                   `json:"request_id"`
 	InputHash   string                   `json:"input_hash"`
@@ -243,6 +247,9 @@ type ContractEpoch struct {
 	At              time.Time         `json:"at"`
 }
 type Record struct {
+	OriginHost string `json:"origin_host,omitempty"`
+	// Consumed in the accepting save; never serialized into the formal record.
+	cancelAdvisories    string
 	ID                  string             `json:"id"`
 	Revision            int64              `json:"revision"`
 	RequirementsRoot    string             `json:"requirements_root"`
@@ -277,6 +284,7 @@ type Record struct {
 	SkillArtifact       string             `json:"skill_artifact"`
 	Blockers            []string           `json:"blockers"`
 	Error               string             `json:"error,omitempty"`
+	EndorsedBy          string             `json:"endorsed_by,omitempty"`
 	CodexEndorsed       string             `json:"codex_endorsed,omitempty"`
 	Summary             string             `json:"summary,omitempty"`
 	FinalArtifact       string             `json:"final_artifact,omitempty"`

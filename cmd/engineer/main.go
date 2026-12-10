@@ -53,6 +53,9 @@ func run() error {
 		defer stop()
 		return runNative(ctx, args, os.Stdout, os.Stderr)
 	}
+	if command == "neon" {
+		return runNeonConfig(args, os.Stdout, os.Stderr)
+	}
 	if command == "mcp" || command == "setup" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -71,7 +74,7 @@ func run() error {
 		return err
 	}
 	if command != "serve" && command != "doctor" && command != "demo" && command != "prune" {
-		return errors.New("usage: engineer [setup --user|mcp|serve|doctor|demo|prune|native] [-data directory]")
+		return errors.New("usage: engineer [setup --user|mcp|neon|serve|doctor|demo|prune|native] [-data directory]")
 	}
 	dir, err := filepath.Abs(*data)
 	if err != nil {

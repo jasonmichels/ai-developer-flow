@@ -73,6 +73,21 @@ func TestReviewDocumentsPreserveEvidenceWithoutRepeatedInventories(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Newly sealed evidence identifies the actual coordinator while retaining the legacy fixture below.
+	authored := p
+	authored.Author = "antigravity"
+	current, err := reviewDocuments(r, authored, "exact unified diff", []Operation{latestCheck})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var currentContext struct {
+		Author    string     `json:"candidate_author"`
+		Responses []Response `json:"coordinator_responses"`
+	}
+	loadReviewDocument(t, current, "review-context.json", &currentContext)
+	if currentContext.Author != "antigravity" || !reflect.DeepEqual(currentContext.Responses, p.Responses) {
+		t.Fatal("wrong author or responses in sealed evidence")
+	}
 	total, copies := 0, 0
 	for name, doc := range docs {
 		total += len(doc)

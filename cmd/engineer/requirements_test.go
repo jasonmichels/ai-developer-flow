@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -20,5 +22,17 @@ func TestRequirementsCLIRejectsUnexpectedArgumentsBeforeSetup(t *testing.T) {
 	var out, diagnostics bytes.Buffer
 	if err := runMCP(context.Background(), []string{"unexpected"}, &out, &diagnostics); err == nil {
 		t.Fatal("MCP accepted unexpected arguments")
+	}
+}
+
+func TestUnknownHostRejectedBeforeOpeningData(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "absent")
+	var out bytes.Buffer
+	err := runMCP(context.Background(), []string{"--data", dir, "--host", "other"}, &out, &out)
+	if err == nil || !strings.Contains(err.Error(), "unknown workflow host") {
+		t.Fatal(err)
+	}
+	if _, e := os.Stat(dir); !os.IsNotExist(e) {
+		t.Fatal("invalid host created workflow data")
 	}
 }

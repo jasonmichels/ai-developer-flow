@@ -45,7 +45,7 @@ func reviewValidateResponses(findings []Finding, responses, previous []Response)
 	}
 	for _, prior := range previous {
 		if prior.Material && prior.Disposition == "unresolved" && !seen[prior.FindingID] {
-			return invalid("an unresolved material Codex response cannot be omitted")
+			return invalid("an unresolved material coordinator response cannot be omitted")
 		}
 	}
 	return nil
@@ -141,7 +141,7 @@ func (s *Service) Reconcile(ctx context.Context, in ReconcileInput) (Record, err
 			r.Blockers = append(r.Blockers, "responses differ from the reviewed candidate; update and review before ready")
 		}
 		if !in.CodexEndorsed {
-			r.Blockers = append(r.Blockers, "Codex has not endorsed this exact input")
+			r.Blockers = append(r.Blockers, "The coordinator has not endorsed this exact input")
 		}
 		for _, f := range r.Findings {
 			if f.Material && f.Status != "resolved" {
@@ -150,7 +150,7 @@ func (s *Service) Reconcile(ctx context.Context, in ReconcileInput) (Record, err
 		}
 		for _, response := range in.Responses {
 			if response.Material && response.Disposition == "unresolved" {
-				r.Blockers = append(r.Blockers, "unresolved material Codex response "+response.FindingID)
+				r.Blockers = append(r.Blockers, "unresolved material coordinator response "+response.FindingID)
 			}
 		}
 		r.Responses = append([]Response(nil), in.Responses...)
@@ -158,8 +158,10 @@ func (s *Service) Reconcile(ctx context.Context, in ReconcileInput) (Record, err
 			r.Responses[i].Rationale = runner.Redact(r.Responses[i].Rationale)
 		}
 		r.Summary = runner.Redact(in.Summary)
+		r.EndorsedBy = ""
 		r.CodexEndorsed, r.Error = "", ""
 		if in.CodexEndorsed && exactResponses {
+			r.EndorsedBy = s.Lead()
 			r.CodexEndorsed = p.InputHash
 		}
 		switch {

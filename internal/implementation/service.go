@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"developeragent/internal/pairedreview"
 	"developeragent/internal/runner"
 	"developeragent/internal/workspace"
 	"developeragent/skills"
@@ -158,11 +159,11 @@ func (s *Service) Begin(ctx context.Context, in BeginInput) (Record, error) {
 	if err != nil {
 		return r, err
 	}
-	rubric, err := skills.Read("code-review")
+	rubric, err := skills.ReadForHost("code-review", s.Lead())
 	if err != nil {
 		return r, err
 	}
-	r = Record{ID: id, RequirementsRoot: contract.RequirementsRoot, RepositoryPath: root, CreatedAt: time.Now().UTC(), Status: "draft", Control: "active", Contract: contract, UserInstruction: in.UserInstruction, Baseline: snap, Checks: in.Checks, Allowance: 3, RepairLimit: 3, SkillHash: digest(rubric)}
+	r = Record{OriginHost: s.Lead(), ID: id, RequirementsRoot: contract.RequirementsRoot, RepositoryPath: root, CreatedAt: time.Now().UTC(), Status: "draft", Control: "active", Contract: contract, UserInstruction: in.UserInstruction, Baseline: snap, Checks: in.Checks, Allowance: 3, RepairLimit: 3, SkillHash: digest(rubric)}
 	r.Epochs = []ContractEpoch{{contract, in.UserInstruction, in.Checks, time.Now().UTC()}}
 	r.SkillArtifact, err = s.artifact(id, "code-review-skill", rubric)
 	if err != nil {
@@ -248,6 +249,7 @@ func (s *Service) Status(ctx context.Context, id string) (Record, error) {
 				}
 				latest.Blockers = blockers
 				if len(blockers) > 0 {
+					latest.EndorsedBy = ""
 					latest.CodexEndorsed = ""
 				}
 				if freshnessFailed {
@@ -265,8 +267,10 @@ func (s *Service) Status(ctx context.Context, id string) (Record, error) {
 }
 func (s *Service) Cancel(ctx context.Context, id string) (Record, error) {
 	return s.edit(ctx, id, func(r *Record) error {
+		r.cancelAdvisories = pairedreview.StageCanceledReason
 		r.Control = "canceled"
 		r.RetryAllowed = false
+		r.EndorsedBy = ""
 		r.CodexEndorsed = ""
 		r.Error = "Managed work stopped. Native operations must be stopped using their native controls; retained files are unchanged."
 		return nil
@@ -320,6 +324,7 @@ func (s *Service) Continue(ctx context.Context, in ContinueInput) (Record, error
 		r.Status = "draft"
 		r.Error = ""
 		r.RetryAllowed = true
+		r.EndorsedBy = ""
 		r.CodexEndorsed = ""
 		r.Blockers = nil
 		r.PrerequisiteBlocked = ""
@@ -362,9 +367,11 @@ func (s *Service) Rebind(ctx context.Context, in RebindInput) (Record, error) {
 		if e = s.plans.ValidateImplementationContract(ctx, c); e != nil {
 			return e
 		}
+		r.cancelAdvisories = pairedreview.SupersededReason
 		r.Contract = c
 		r.Checks = in.Checks
 		r.Epochs = append(r.Epochs, ContractEpoch{c, in.UserInstruction, in.Checks, time.Now().UTC()})
+		r.EndorsedBy = ""
 		r.CodexEndorsed = ""
 		r.Status = "draft"
 		r.Blockers = nil

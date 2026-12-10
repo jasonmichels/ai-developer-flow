@@ -73,6 +73,7 @@ type RequirementRef struct {
 	SnapshotHash string `json:"snapshot_hash"`
 }
 type PlanVersion struct {
+	Author       string             `json:"author,omitempty"`
 	Number       int                `json:"number"`
 	Text         string             `json:"text"`
 	Hash         string             `json:"hash"`
@@ -100,6 +101,7 @@ type Assessment struct {
 	Findings  []Finding `json:"findings"`
 }
 type Attempt struct {
+	RequestedBy string                   `json:"requested_by,omitempty"`
 	Number      int                      `json:"number"`
 	RequestID   string                   `json:"request_id"`
 	InputHash   string                   `json:"input_hash"`
@@ -130,6 +132,9 @@ type Command struct {
 	Hash      string `json:"hash"`
 }
 type Record struct {
+	OriginHost string `json:"origin_host,omitempty"`
+	// Consumed in the accepting save; never serialized into the formal record.
+	cancelAdvisories    string
 	ID                  string              `json:"id"`
 	Revision            int64               `json:"revision"`
 	Status              string              `json:"status"`
@@ -152,6 +157,7 @@ type Record struct {
 	RetryAllowed        bool                `json:"retry_allowed"`
 	Observations        []SourceObservation `json:"observations"`
 	Commands            []Command           `json:"commands"`
+	EndorsedBy          string              `json:"endorsed_by,omitempty"`
 	CodexEndorsed       string              `json:"codex_endorsed,omitempty"`
 	Summary             string              `json:"summary,omitempty"`
 	FinalArtifact       string              `json:"final_artifact,omitempty"`

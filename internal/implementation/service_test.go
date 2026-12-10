@@ -512,3 +512,41 @@ func TestCoreInformationalLimitationsReachReviewerAndHandoff(t *testing.T) {
 		})
 	}
 }
+
+func TestLeadFindingsAndEvidenceAcrossClients(t *testing.T) {
+	s, r, _ := coreFixture(t)
+	if r.OriginHost != "codex" {
+		t.Fatal(r.OriginHost)
+	}
+	s.Host = "antigravity"
+	r = fixtureCheck(t, s, r, r.Checks[0].ID, "passed", "")
+	r = fixtureUpdate(t, s, r, nil)
+	if r.Candidates[0].Author != "antigravity" || r.Operations[0].Author != "antigravity" || r.OriginHost != "codex" {
+		t.Fatal("lost author on handover")
+	}
+	f := Finding{ID: "C1", Author: "codex", Summary: "Check the note.", Evidence: "note.txt", Status: "open"}
+	if err := s.updateLeadFindings(&r, []Finding{f}); err == nil {
+		t.Fatal("accepted an invented author")
+	}
+	f.Author = "antigravity"
+	if err := s.updateLeadFindings(&r, []Finding{f}); err != nil {
+		t.Fatal(err)
+	}
+	s.Host = "codex"
+	f.Author = "codex"
+	if err := s.updateLeadFindings(&r, []Finding{f}); err == nil {
+		t.Fatal("changed an existing finding's author")
+	}
+	f.Author = "antigravity"
+	orig := f.Summary
+	f.Summary = "Replace the previous finding"
+	if err := s.updateLeadFindings(&r, []Finding{f}); err == nil {
+		t.Fatal("rewrote a different author's finding")
+	}
+	f.Summary = orig
+	f.Status = "resolved"
+	if err := s.updateLeadFindings(&r, []Finding{f}); err != nil || r.Findings[0].UpdatedBy != "codex" || r.Findings[0].Author != "antigravity" {
+		t.Fatal("lost authorship when resolving a prior finding", err)
+	}
+
+}
